@@ -204,7 +204,7 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.14)); pointer-events:none; opacity:0; transition:opacity .6s; }
 .card.lit::before { opacity:1; }
 .card > * { position:relative; z-index:1; }
-.card.rhead { margin:calc(-1 * max(16px, env(safe-area-inset-top))) -16px 16px; border-radius:0 0 18px 18px; padding:calc(max(16px, env(safe-area-inset-top)) + 20px) 20px 14px; }
+.card.rhead { margin:calc(-1 * max(16px, env(safe-area-inset-top))) -16px 16px; border-radius:0 0 8px 8px; padding:calc(max(16px, env(safe-area-inset-top)) + 20px) 20px 14px; }
 .card.rhead.nodim { padding-bottom:26px; }
 .card.rhead .name { font-size:28px; font-weight:700; }
 .card.rhead .sub { font-size:15px; }
@@ -212,6 +212,18 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card.rhead .dim { margin:0 -4px 6px; }
 .rb { width:40px; height:40px; border-radius:50%; border:0; background:rgba(0,0,0,.22); color:#fff; display:flex; align-items:center; justify-content:center; flex:none; cursor:pointer; --mdc-icon-size:22px; padding:0; transition:background .3s, scale .2s; text-shadow:none; }
 .rb:active { scale:.92; }
+.lgrid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; }
+.card.tcard { padding:12px 12px 2px; }
+.card.tcard.nodim { padding-bottom:12px; }
+.card.tcard .row { display:grid; grid-template-columns:1fr auto; grid-template-areas:"ico sw" "gr gr"; gap:10px 4px; align-items:center; }
+.card.tcard .ico { grid-area:ico; }
+.card.tcard .switch { grid-area:sw; width:40px; height:24px; border-radius:12px; }
+.card.tcard .switch::after { width:20px; height:20px; }
+.card.tcard .switch.on::after { transform:translateX(16px); }
+.card.tcard .grow { grid-area:gr; min-width:0; }
+.card.tcard .name { font-size:14px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.card.tcard .sub { font-size:12px; }
+.card.tcard .dim { margin:0 2px; }
 .card.nodim { padding-bottom:14px; }
 .dim { height:34px; margin:2px -4px 0; display:flex; align-items:center; touch-action:none; cursor:pointer; }
 .track { position:relative; width:100%; height:4px; border-radius:2px; background:rgba(0,0,0,.28); }
@@ -962,7 +974,7 @@ class GlassHomeCard extends HTMLElement {
     const section = (title, body) => (body ? `<div class="section" data-key="sec-${title}">${title}</div>${body}` : "");
     const groups = GROUPS.map(([title, domains]) => {
       const rows = devs.filter((s) => domains.includes(domainOf(s.entity_id))).map((s) => this._device(s, room)).join("");
-      return section(title, rows);
+      return section(title, title === "Lights" && rows ? `<div class="lgrid">${rows}</div>` : rows);
     }).join("");
     const media = this._roomMedia(room);
     return `${header}
@@ -989,7 +1001,7 @@ class GlassHomeCard extends HTMLElement {
 
     if (d === "light") {
       const sum = this._lightSummary([s]);
-      return this._dimCard({ icon, key: id, name: this._label(s, room), sub: on ? (sum.dimmable ? `${sum.pct}%` : "On") : "Off", sum, ids: id, margin: "margin-bottom:10px;", nav: `data-pick="${id}"` });
+      return this._dimCard({ icon, key: id, name: this._label(s, room), sub: on ? (sum.dimmable ? `${sum.pct}%` : "On") : "Off", sum, ids: id, cls: "tcard", nav: `data-pick="${id}"` });
     }
     if (d === "media_player") return this._mediaCard(s, this._label(s, room), false);
     if (d === "climate") {
