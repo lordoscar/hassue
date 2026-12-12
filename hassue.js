@@ -205,7 +205,7 @@ const STYLE = `
 :host { display:block; color:#fff; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Roboto,sans-serif; -webkit-font-smoothing:antialiased; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 .app { position:relative; min-height:100vh; min-height:100dvh; padding:max(16px,env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,#26272d,#15161a 60%); overflow:hidden; overflow:clip; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
-.app.tb { padding-bottom:calc(92px + env(safe-area-inset-bottom)); }
+.app.tb { padding-bottom:calc(100px + env(safe-area-inset-bottom)); }
 .inner { position:relative; z-index:1; max-width:720px; margin:0 auto; }
 h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .glass { background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.07); box-shadow:0 1px 2px rgba(0,0,0,.1), 0 3px 8px rgba(0,0,0,.08), inset 0 1px 0 rgba(255,255,255,.07); }
@@ -520,9 +520,11 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .app.light .spill.mute, .app.light .stile.mute { opacity:.7; }
 .app.light .menu { background:rgba(250,250,252,.98) !important; color:#1c1c1e; }
 .app.light .menu button:active { background:rgba(0,0,0,.08); }
-.app.light .navbar > div, .app.light .tabbar { background:rgba(248,248,251,.85); border-color:rgba(0,0,0,.08); color:#1c1c1e; }
+.app.light .navbar > div { background:rgba(248,248,251,.85); border-color:rgba(0,0,0,.08); color:#1c1c1e; }
+.app.light .tabbar { background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,.45)); border-color:rgba(255,255,255,.8); box-shadow:0 8px 24px rgba(0,0,0,.14), 0 1px 3px rgba(0,0,0,.08), inset 0 1px 0 #fff; }
+.app.light .tbind { background:rgba(0,0,0,.08); box-shadow:inset 0 1px 2px rgba(0,0,0,.1); }
 .app.light .navbar button { color:#1c1c1e; }
-.app.light .tabbar button { color:rgba(0,0,0,.4); }
+.app.light .tabbar button { color:rgba(0,0,0,.45); }
 .app.light .tabbar button.on { color:#1c1c1e; }
 .app.light .sheet { background:rgba(250,250,252,.97); color:#1c1c1e; }
 .app.light .kkey { background:rgba(0,0,0,.07); color:#1c1c1e; }
@@ -546,9 +548,10 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .app.scrolled .navbar > div { opacity:1; pointer-events:auto; }
 .navbar button { position:absolute; left:8px; bottom:0; height:44px; width:44px; border:0; background:none; color:#fff; display:none; align-items:center; justify-content:center; padding:0; cursor:pointer; }
 .app:not(.home):not(.tabv) .navbar button { display:flex; }
-.tabbar { position:fixed; left:0; right:0; bottom:0; z-index:8; display:flex; justify-content:space-around; padding:6px 8px calc(6px + env(safe-area-inset-bottom)); background:rgba(28,29,34,.82); backdrop-filter:blur(24px) saturate(160%); -webkit-backdrop-filter:blur(24px) saturate(160%); border-top:1px solid rgba(255,255,255,.08); transition:transform .35s cubic-bezier(.2,.8,.2,1); }
-.tabbar.hide { transform:translateY(110%); pointer-events:none; }
-.tabbar button { flex:1; max-width:120px; border:0; background:none; color:rgba(255,255,255,.5); font:600 10px inherit; font-family:inherit; display:flex; flex-direction:column; align-items:center; gap:3px; padding:4px 0; cursor:pointer; --mdc-icon-size:26px; transition:color .2s, scale .2s cubic-bezier(.2,.8,.2,1); }
+.tabbar { position:fixed; left:50%; bottom:calc(10px + env(safe-area-inset-bottom)); z-index:8; width:min(calc(100% - 32px), 420px); translate:-50% 0; display:flex; padding:5px; border-radius:34px; background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06)); backdrop-filter:blur(22px) saturate(190%) brightness(1.05); -webkit-backdrop-filter:blur(22px) saturate(190%) brightness(1.05); border:1px solid rgba(255,255,255,.16); box-shadow:0 8px 28px rgba(0,0,0,.28), 0 1px 3px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.08), inset 0 0 14px rgba(255,255,255,.06); transition:transform .4s cubic-bezier(.2,.8,.2,1), opacity .3s; }
+.tabbar.hide { transform:translateY(160%); opacity:0; pointer-events:none; }
+.tbind { position:absolute; top:5px; bottom:5px; left:0; width:0; border-radius:30px; background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.12)); box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 2px 8px rgba(0,0,0,.18); transition:left .45s cubic-bezier(.3,1.3,.5,1), width .45s cubic-bezier(.3,1.3,.5,1); pointer-events:none; }
+.tabbar button { position:relative; flex:1; border:0; background:none; color:rgba(255,255,255,.62); font:600 10px inherit; font-family:inherit; display:flex; flex-direction:column; align-items:center; gap:2px; padding:7px 0 6px; border-radius:30px; cursor:pointer; --mdc-icon-size:24px; transition:color .25s, scale .2s cubic-bezier(.2,.8,.2,1); }
 .tabbar button.on { color:#fff; }
 .tabbar button[hidden] { display:none; }
 @media (prefers-reduced-motion:reduce) { * { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
@@ -823,7 +826,7 @@ class GlassHomeCard extends HTMLElement {
     const key = `${room ? room.id : this._detail ? "d:" + this._detail : "home"}|${this._picker ? "p" : ""}`;
     let inner = this.shadowRoot.querySelector(".inner");
     if (!inner) {
-      this.shadowRoot.innerHTML = `<style>${STYLE}</style><div class="app"><button class="menubtn glass" data-menu aria-label="Menu"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button><div class="menu glass" data-menupanel><button data-kiosk><ha-icon icon="mdi:home-assistant"></ha-icon><span></span></button><button data-reload><ha-icon icon="mdi:refresh"></ha-icon><span>Reload dashboard</span></button></div><div class="navbar"><div><button data-back aria-label="Back"><ha-icon icon="mdi:chevron-left"></ha-icon></button><span data-ntitle></span></div></div><div class="inner"></div><nav class="tabbar hide" data-tabbar>${TABS.filter(([k]) => this._hasTab(k)).map(([k, ic, l]) => `<button data-tab="${k}"><ha-icon icon="${ic}"></ha-icon><span>${l}</span></button>`).join("")}</nav></div>`;
+      this.shadowRoot.innerHTML = `<style>${STYLE}</style><div class="app"><button class="menubtn glass" data-menu aria-label="Menu"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button><div class="menu glass" data-menupanel><button data-kiosk><ha-icon icon="mdi:home-assistant"></ha-icon><span></span></button><button data-reload><ha-icon icon="mdi:refresh"></ha-icon><span>Reload dashboard</span></button></div><div class="navbar"><div><button data-back aria-label="Back"><ha-icon icon="mdi:chevron-left"></ha-icon></button><span data-ntitle></span></div></div><div class="inner"></div><nav class="tabbar hide" data-tabbar><i class="tbind"></i>${TABS.filter(([k]) => this._hasTab(k)).map(([k, ic, l]) => `<button data-tab="${k}"><ha-icon icon="${ic}"></ha-icon><span>${l}</span></button>`).join("")}</nav></div>`;
       this._syncKiosk();
       inner = this.shadowRoot.querySelector(".inner");
     }
@@ -839,6 +842,8 @@ class GlassHomeCard extends HTMLElement {
     const tbar = this.shadowRoot.querySelector("[data-tabbar]");
     tbar.classList.toggle("hide", !(homev || tabv));
     tbar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === (tabv ? this._detail : "home")));
+    this._placeTab(tbar);
+    if (!tbar._ro && window.ResizeObserver) { tbar._ro = new ResizeObserver(() => this._placeTab(tbar)); tbar._ro.observe(tbar); }
     this.shadowRoot.querySelector("[data-ntitle]").textContent = room ? room.name : this._detail ? DETAIL_TITLES[this._detail] || "" : "Home";
     if (!app.classList.contains("home")) this.shadowRoot.querySelector("[data-menupanel]").classList.remove("open");
     const html = this._picker && room ? this._pickerView(room) : room ? this._roomView(room) : this._detail ? this._detailView() : this._homeView();
@@ -860,6 +865,14 @@ class GlassHomeCard extends HTMLElement {
     this._rendered = true;
     this._bindScroll();
     if (this._restoreY != null) { const y = this._restoreY; this._restoreY = null; requestAnimationFrame(() => { this._scrollTop(y); this._onScroll?.(); }); }
+  }
+
+  _placeTab(tbar) {
+    const on = tbar.querySelector("button.on"), ind = tbar.querySelector(".tbind");
+    if (!on || !on.offsetWidth) return;
+    if (!tbar._ready) { ind.style.transition = "none"; tbar._ready = true; requestAnimationFrame(() => { ind.style.transition = ""; }); }
+    ind.style.left = `${on.offsetLeft}px`;
+    ind.style.width = `${on.offsetWidth}px`;
   }
 
   _hasTab(k) {
