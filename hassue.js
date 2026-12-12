@@ -47,6 +47,9 @@ function findAppliances(entities, devices) {
   return out;
 }
 
+// Integrations whose switches are service settings (DNS filtering etc.), not things to control from a room.
+const SERVICE_PLATFORMS = new Set(["adguard", "pi_hole"]);
+
 export function buildModel({ floors, areas, devices, entities }) {
   const deviceArea = new Map(devices.map((d) => [d.id, d.area_id]));
   const byArea = new Map();
@@ -55,7 +58,7 @@ export function buildModel({ floors, areas, devices, entities }) {
   const home = { person: [], alarm_control_panel: [], weather: [], lock: [], media_player: [] };
   for (const e of entities) {
     if (e.disabled_by || e.hidden_by || e.entity_category) continue;
-    if (applianceIds.has(e.entity_id)) continue;
+    if (applianceIds.has(e.entity_id) || SERVICE_PLATFORMS.has(e.platform)) continue;
     home[e.entity_id.split(".")[0]]?.push(e.entity_id);
     const area = e.area_id || (e.device_id && deviceArea.get(e.device_id));
     if (!area) continue;
@@ -530,6 +533,8 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .app.light .chip { color:#1c1c1e; }
 @keyframes fadeOut { to { opacity:0; } }
 @keyframes sheetDown { to { transform:translateY(100%); } }
+.swapout { opacity:0; transform:scale(.97); transition:opacity .14s ease-in, transform .14s ease-in; }
+.swapin > * { animation:rise .4s cubic-bezier(.2,.8,.2,1) backwards; animation-delay:calc(var(--i, 0) * 30ms); }
 .sheetbg.out { animation:fadeOut .22s ease forwards; pointer-events:none; }
 .sheetbg.out .sheet { animation:sheetDown .22s cubic-bezier(.4,0,1,1) forwards; }
 .skel { padding:max(16px,env(safe-area-inset-top)) 16px 32px; min-height:100vh; background:linear-gradient(180deg,#26272d,#15161a 60%); }
@@ -860,6 +865,25 @@ class GlassHomeCard extends HTMLElement {
   _hasTab(k) {
     const home = this._model.home || {};
     return k === "home" || (k === "lights" && this._rooms().some((r) => this._lights(r).length)) || (k === "media" && (home.media_player || []).length > 0) || (k === "energy" && !!this._model.energy);
+  }
+
+  // Fades the lights out, swaps grid/list, then staggers the new layout in.
+  _switchLights(view) {
+    const body = this.shadowRoot.querySelector("[data-key=lbody]");
+    const swap = () => {
+      localStorage.setItem("glass-home-lights-view", view);
+      this._lviewVer = (this._lviewVer || 0) + 1;
+      this._refs = null;
+      this._render();
+      const nb = this.shadowRoot.querySelector("[data-key=lbody]");
+      if (!nb) return;
+      [...nb.children].forEach((c, i) => c.style.setProperty("--i", Math.min(i, 12)));
+      nb.classList.add("swapin");
+      setTimeout(() => nb.classList.remove("swapin"), 700);
+    };
+    if (!body) return swap();
+    body.classList.add("swapout");
+    setTimeout(swap, 140);
   }
 
   _closeSheet(prop) {
@@ -1814,7 +1838,7 @@ class GlassHomeCard extends HTMLElement {
     if (kp) { this._keypress(kp.dataset.kp); return; }
     if (t.closest("[data-kpclose]") && !t.closest(".sheet")) { this._closeSheet("_keypad"); return; }
     const lv = t.closest("[data-lview]");
-    if (lv) { localStorage.setItem("glass-home-lights-view", lv.dataset.lview); this._lviewVer = (this._lviewVer || 0) + 1; this._refs = null; this._render(); return; }
+    if (lv) { this._switchLights(lv.dataset.lview); return; }
     const gj = t.closest("[data-gj]");
     if (gj) { this._groupToggle(gj); return; }
     const gr = t.closest("[data-grp]");
