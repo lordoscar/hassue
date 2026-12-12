@@ -282,6 +282,7 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card.tcard.glass { background:linear-gradient(rgba(25,20,30,var(--dk)), rgba(25,20,30,var(--dk))), linear-gradient(100deg in oklab, var(--c1), var(--c2), var(--c3), var(--c4)); transition:--dk .5s ease, --c1 .8s ease, --c2 .8s ease, --c3 .8s ease, --c4 .8s ease, transform .15s; }
 .card.tcard.lit { --dk:calc((1 - var(--p)) * .6); }
 .card.nodim { padding-bottom:14px; }
+.card .chev { --mdc-icon-size:26px; opacity:.5; margin-right:4px; flex:none; }
 .dim { height:34px; margin:2px -4px 0; display:flex; align-items:center; touch-action:none; cursor:pointer; }
 .track { position:relative; width:100%; height:6px; border-radius:3px; background:rgba(0,0,0,.28); box-shadow:inset 0 1px 2px rgba(0,0,0,.16), 0 1px 0 rgba(255,255,255,.1); }
 .track i { transition:width .5s cubic-bezier(.2,.8,.2,1), opacity .4s; position:absolute; left:0; top:0; bottom:0; border-radius:3px; background:rgba(255,255,255,.5); }
@@ -916,14 +917,14 @@ class GlassHomeCard extends HTMLElement {
     }
     const n = this._controllable(room).length;
     const meta = this._meta(room).slice(0, 3).map((m) => m.text).join(" · ");
-    return `<div class="card glass nodim" data-key="r${esc(room.id)}" data-room="${esc(room.id)}"><div class="row"><div class="ico"><ha-icon icon="${esc(roomIcon(room))}"></ha-icon></div><div class="grow"><div class="name">${esc(room.name)}</div><div class="sub">${esc(meta || `${n} device${n === 1 ? "" : "s"}`)}</div></div></div></div>`;
+    return `<div class="card glass nodim" data-key="r${esc(room.id)}" data-room="${esc(room.id)}"><div class="row"><div class="ico"><ha-icon icon="${esc(roomIcon(room))}"></ha-icon></div><div class="grow"><div class="name">${esc(room.name)}</div><div class="sub">${esc(meta || `${n} device${n === 1 ? "" : "s"}`)}</div></div><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></div></div>`;
   }
 
   _homeView() {
     const floors = this._model.floors.filter((f) => f.rooms.some((r) => this._controllable(r).length));
     if (this._floor !== "all" && !floors.some((f) => f.id === this._floor)) this._floor = "all";
     const sections = floors.filter((f) => this._floor === "all" || f.id === this._floor).map((f) => {
-      const rooms = f.rooms.filter((r) => this._controllable(r).length);
+      const rooms = f.rooms.filter((r) => this._controllable(r).length).sort((a, b) => !!this._lights(b).length - !!this._lights(a).length);
       if (!rooms.length) return "";
       return `<div class="section">${esc(f.name)}</div><div class="list">${rooms.map((r) => this._roomCard(r)).join("")}</div>`;
     }).join("");
