@@ -1507,25 +1507,26 @@ class GlassHomeCard extends HTMLElement {
     this._throttle(() => this._call("light", "turn_on", { entity_id: d.ids, brightness_pct: v, transition: 0.25 }), 200, "dim");
   }
 
-  // Press and hold a grid tile, then drag up/down to dim; movement is relative to the current brightness.
+  // Press and hold a grid tile, then drag; the level follows the finger's height in the tile, like the horizontal slider.
   _holdDown(e) {
     const card = e.target.closest?.("[data-hold]");
     if (!card || e.target.closest(".switch")) return;
     this._holdCancel();
     this._hold = { card, x: e.clientX, y: e.clientY, id: e.pointerId, active: false, rect: card.getBoundingClientRect(), ids: card.dataset.ids.split(",").filter(Boolean), v0: +card.dataset.pct || 1 };
-    this._hold.timer = setTimeout(() => this._holdActivate(), 280);
+    this._hold.timer = setTimeout(() => this._holdActivate(), 180);
   }
 
   _holdActivate() {
     const h = this._hold;
     if (!h) return;
     h.active = true;
-    h.v = h.v0;
     h.sub = h.card.querySelector(".sub");
+    h.v = Math.max(1, Math.min(100, Math.round(((h.rect.bottom - h.y) / h.rect.height) * 100)));
     this._dragging = true;
     this._lockScroll(h.card);
     try { h.card.setPointerCapture(h.id); } catch (_) { /* pointer already gone */ }
     navigator.vibrate?.(8);
+    this._call("light", "turn_on", { entity_id: h.ids, brightness_pct: h.v, transition: 0.25 });
     h.card.style.setProperty("--vp", h.v / 100);
     h.card.classList.add("vdrag");
     this._swap(h.sub, `${h.v}%`);
@@ -1556,8 +1557,7 @@ class GlassHomeCard extends HTMLElement {
       if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > 8) this._holdCancel();
       return;
     }
-    const range = Math.max(h.rect.height * 1.5, 140);
-    h.v = Math.max(1, Math.min(100, Math.round(h.v0 + ((h.y - e.clientY) / range) * 100)));
+    h.v = Math.max(1, Math.min(100, Math.round(((h.rect.bottom - e.clientY) / h.rect.height) * 100)));
     h.card.style.setProperty("--vp", h.v / 100);
     if (h.sub.textContent !== `${h.v}%` && !h.swapping) h.sub.textContent = `${h.v}%`;
     this._throttle(() => this._call("light", "turn_on", { entity_id: h.ids, brightness_pct: h.v, transition: 0.25 }), 200, "hold" + h.ids[0]);
