@@ -217,7 +217,7 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .vtoggle:active { scale:.92; }
 .llist { display:block; }
 .lgrid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; }
-.card.tcard { padding:12px; min-height:104px; -webkit-touch-callout:none; }
+.card.tcard { padding:12px; min-height:136px; display:flex; flex-direction:column; -webkit-touch-callout:none; }
 .vshade, .vbar { position:absolute !important; left:0; right:0; opacity:0; pointer-events:none; }
 .vshade { top:0; height:calc((1 - var(--vp, 1)) * 100%); background:rgba(25,20,30,.55); transition:opacity .25s; }
 .vbar { left:10px; right:10px; top:calc((1 - var(--vp, 1)) * 100%); height:6px; margin-top:-3px; border-radius:3px; background:#fff; box-shadow:0 0 6px rgba(0,0,0,.35); transition:opacity .25s; }
@@ -225,13 +225,13 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card.vdrag .switch { opacity:0; }
 .card.tcard .switch { transition:background .2s, opacity .25s; }
 .card.vdrag { transform:scale(1.03); }
-.card.tcard .row { display:grid; grid-template-columns:1fr auto; grid-template-areas:"ico sw" "gr gr"; gap:10px 4px; align-items:center; }
+.card.tcard .row { display:grid; grid-template-columns:1fr auto; grid-template-areas:"ico ico" "gr gr" "sw sw"; grid-template-rows:auto 1fr auto; gap:8px 4px; align-items:start; flex:1; }
 .card.tcard .ico { grid-area:ico; }
-.card.tcard .switch { grid-area:sw; width:40px; height:24px; border-radius:12px; }
+.card.tcard .switch { grid-area:sw; justify-self:start; align-self:end; width:40px; height:24px; border-radius:12px; }
 .card.tcard .switch::after { width:20px; height:20px; }
 .card.tcard .switch.on::after { transform:translateX(16px); }
-.card.tcard .grow { grid-area:gr; min-width:0; }
-.card.tcard .name { font-size:14px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.card.tcard .grow { grid-area:gr; min-width:0; align-self:end; }
+.card.tcard .name { font-size:14px; line-height:1.2; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; word-break:break-word; }
 .card.tcard .sub { font-size:12px; }
 .card.nodim { padding-bottom:14px; }
 .dim { height:34px; margin:2px -4px 0; display:flex; align-items:center; touch-action:none; cursor:pointer; }
@@ -476,11 +476,18 @@ class GlassHomeCard extends HTMLElement {
       const vs = e.target.closest?.("[data-vs]");
       if (vs) this._vsStart(e, vs);
     });
-    this.shadowRoot.addEventListener("touchmove", (e) => { if (this._hold?.active) e.preventDefault(); }, { passive: false });
+    this.shadowRoot.addEventListener("touchmove", (e) => {
+      if (!this._hold?.active) return;
+      if (e.cancelable) e.preventDefault();
+      this._holdMove(e.touches[0]);
+    }, { passive: false });
+    const touchEnd = () => { if (this._hold?.active) this._holdEnd(); };
+    this.shadowRoot.addEventListener("touchend", touchEnd);
+    this.shadowRoot.addEventListener("touchcancel", touchEnd);
     this.shadowRoot.addEventListener("contextmenu", (e) => { if (e.target.closest?.("[data-hold]")) e.preventDefault(); });
     this.shadowRoot.addEventListener("pointermove", (e) => { this._holdMove(e); this._dimMove(e); this._bulbMove(e); this._vsMove(e); });
     this.shadowRoot.addEventListener("pointerup", (e) => { this._holdEnd(e); this._dimEnd(e); this._bulbEnd(e); this._vsEnd(e); });
-    this.shadowRoot.addEventListener("pointercancel", (e) => { this._holdEnd(e, true); this._dimEnd(e, true); this._bulbEnd(e, true); this._vsEnd(e); });
+    this.shadowRoot.addEventListener("pointercancel", (e) => { if (e.pointerType !== "touch") this._holdEnd(e, true); this._dimEnd(e, true); this._bulbEnd(e, true); this._vsEnd(e); });
     window.addEventListener("pointerup", () => setTimeout(() => { this._dragging = false; }, 150));
     window.addEventListener("popstate", (e) => { this._detail = e.state?.glassDetail || null; this._keypad = null; this._grp = null; this._room = e.state?.glassRoom || null; this._picker = !!e.state?.glassPicker; this._refs = null; this._render(); });
   }
@@ -1516,11 +1523,30 @@ class GlassHomeCard extends HTMLElement {
     h.v = h.v0;
     h.sub = h.card.querySelector(".sub");
     this._dragging = true;
+    this._lockScroll(h.card);
     try { h.card.setPointerCapture(h.id); } catch (_) { /* pointer already gone */ }
     navigator.vibrate?.(8);
     h.card.style.setProperty("--vp", h.v / 100);
     h.card.classList.add("vdrag");
     this._swap(h.sub, `${h.v}%`);
+  }
+
+  // Stops the page scrolling under the finger once a hold is active (touch-action can't change mid-gesture).
+  _lockScroll(from) {
+    this._locked = [];
+    let n = from;
+    while (n) {
+      n = n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.parentElement || (n === document.documentElement ? null : n.parentNode);
+      if (n && n.nodeType === 1 && n.scrollHeight > n.clientHeight + 1 && /auto|scroll|visible/.test(getComputedStyle(n).overflowY) || n === document.documentElement) {
+        if (n) { this._locked.push([n, n.style.overflowY]); n.style.overflowY = "hidden"; }
+      }
+      if (!n || n === document.documentElement) break;
+    }
+  }
+
+  _unlockScroll() {
+    (this._locked || []).forEach(([n, v]) => { n.style.overflowY = v; });
+    this._locked = [];
   }
 
   _holdMove(e) {
@@ -1548,6 +1574,7 @@ class GlassHomeCard extends HTMLElement {
     clearTimeout(h.timer);
     this._hold = null;
     if (!h.active) return;
+    this._unlockScroll();
     h.card.classList.remove("vdrag");
     this._swap(h.sub, h.card.querySelector(".sub").dataset.sub);
     this._cancelThrottle("hold" + h.ids[0]);
