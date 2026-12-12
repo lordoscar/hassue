@@ -308,6 +308,21 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .mcard.unav { opacity:.55; }
 .mcard .vol { margin-top:10px; gap:8px; }
 .mcard .vol ha-icon { --mdc-icon-size:18px; opacity:.7; }
+.mstack { display:flex; flex-direction:column; gap:10px; margin-bottom:16px; }
+.mstack > .mcard { margin-bottom:0; }
+.mini { padding:0; }
+.mini .mhead { padding:10px 12px; cursor:pointer; }
+.mini .media { gap:12px; }
+.mini .art { width:44px; height:44px; border-radius:10px; --mdc-icon-size:22px; }
+.mini .name { font-size:15px; }
+.btn.small { min-width:34px; height:34px; border-radius:17px; padding:0; }
+.mchev { --mdc-icon-size:22px; opacity:.6; transition:rotate .4s cubic-bezier(.2,.8,.2,1); flex:none; }
+.mini.open .mchev { rotate:180deg; }
+.mx { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .45s cubic-bezier(.2,.8,.2,1), opacity .3s; }
+.mx > div { overflow:hidden; min-height:0; padding:0 14px; }
+.mini.open .mx { grid-template-rows:1fr; opacity:1; }
+.mini.open .mx > div { padding-bottom:12px; }
+.mini .mctl { margin-top:2px; }
 .btn.dim0 { opacity:.6; }
 .gchip { display:inline-flex; align-items:center; gap:6px; margin-top:12px; border:0; border-radius:999px; padding:6px 12px 6px 9px; background:rgba(255,255,255,.12); color:#fff; font:600 13px inherit; font-family:inherit; cursor:pointer; --mdc-icon-size:16px; max-width:100%; transition:background .3s, scale .2s; }
 .gchip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -667,7 +682,7 @@ class GlassHomeCard extends HTMLElement {
     return `<div class="section">Now playing</div><div class="list">${items.map((s) => this._mediaCard(s, roomOf[s.entity_id]?.name || "", true)).join("")}</div>`;
   }
 
-  _mediaCard(s, label, np) {
+  _mediaCard(s, label, np, mini = false) {
     const a = s.attributes, id = s.entity_id, st = s.state;
     const tv = isTV(s), audio = tvAudio(s), unavailable = st === "unavailable";
     const on = !["off", "standby", "unavailable"].includes(st);
@@ -688,10 +703,24 @@ class GlassHomeCard extends HTMLElement {
     ].join("");
     const showCtl = !unavailable && (tv ? on : true);
     const chip = isGroupable(s) && !unavailable ? `<button class="gchip ${grouped ? "on" : ""}" data-grp="${id}"><ha-icon icon="mdi:${grouped ? "speaker-multiple" : "link-variant"}"></ha-icon><span>${grouped ? esc(names.join(" + ")) : "Group"}</span></button>` : "";
-    return `<div class="dev glass mcard ${art && playing ? "hasart" : ""} ${unavailable ? "unav" : ""}" data-key="${np ? "np" : "mp"}${esc(id)}" style="${art ? `--art:url('${esc(art)}')` : ""}"><div class="media"><div class="art" style="${art ? `background-image:url('${esc(art)}')` : ""}">${art ? "" : `<ha-icon icon="${icon}"></ha-icon>`}</div>
-      <div class="grow"><div class="name">${esc(title)}</div><div class="sub">${esc(sub)}</div></div></div>
-      ${chip}${showCtl && ctl ? `<div class="mctl">${ctl}</div>` : ""}
-      ${showCtl && a.volume_level != null ? `<div class="row vol"><ha-icon icon="mdi:volume-low"></ha-icon><input class="slider thin" type="range" min="0" max="100" value="${vol}" data-act="vol" data-id="${id}" style="--v:${vol}%;margin:0"><ha-icon icon="mdi:volume-high"></ha-icon></div>` : ""}</div>`;
+    const open = mini && this._mpOpen?.has(id);
+    const head = `<div class="media"><div class="art" style="${art ? `background-image:url('${esc(art)}')` : ""}">${art ? "" : `<ha-icon icon="${icon}"></ha-icon>`}</div>
+      <div class="grow"><div class="name">${esc(title)}</div><div class="sub">${esc(sub)}</div></div>${mini ? `${showCtl && mpFeat(s, MP.PAUSE | MP.PLAY) ? btn("mp_pp", playing ? "pause" : "play", "small") : ""}<ha-icon class="mchev" icon="mdi:chevron-down"></ha-icon>` : ""}</div>`;
+    const body = `${chip}${showCtl && ctl ? `<div class="mctl">${ctl}</div>` : ""}
+      ${showCtl && a.volume_level != null ? `<div class="row vol"><ha-icon icon="mdi:volume-low"></ha-icon><input class="slider thin" type="range" min="0" max="100" value="${vol}" data-act="vol" data-id="${id}" style="--v:${vol}%;margin:0"><ha-icon icon="mdi:volume-high"></ha-icon></div>` : ""}`;
+    return `<div class="dev glass mcard ${mini ? "mini" : ""} ${open ? "open" : ""} ${art && playing ? "hasart" : ""} ${unavailable ? "unav" : ""}" data-key="${np ? "np" : "mp"}${esc(id)}" style="${art ? `--art:url('${esc(art)}')` : ""}">
+      ${mini ? `<div class="mhead" data-mpx="${id}">${head}</div><div class="mx"><div>${body}</div></div>` : head + body}</div>`;
+  }
+
+  // The TV when it is on, else a speaker that is playing, gets the full card; the rest collapse to expandable rows.
+  _roomMedia(room) {
+    const list = this._dropDupTVs(this._controllable(room).filter((s) => domainOf(s.entity_id) === "media_player"));
+    if (!list.length) return "";
+    const score = (s) => (isTV(s) ? (s.state === "playing" ? 5 : ["on", "paused"].includes(s.state) ? 4 : 0) : s.state === "playing" && !tvAudio(s) ? 3 : 0);
+    const name = (s) => s.attributes.friendly_name || "";
+    const sorted = [...list].sort((a, b) => score(b) - score(a) || (b.state === "playing") - (a.state === "playing") || name(a).localeCompare(name(b)));
+    const primary = score(sorted[0]) > 0 ? sorted.shift() : null;
+    return `<div class="mstack">${primary ? this._mediaCard(primary, this._label(primary, room), false) : ""}${sorted.map((s) => this._mediaCard(s, this._label(s, room), false, true)).join("")}</div>`;
   }
 
   _groupSheet() {
@@ -916,10 +945,11 @@ class GlassHomeCard extends HTMLElement {
     const chips = this._meta(room).map((m) => `<div class="chip glass ${m.alert ? "alert" : ""}" data-more="${esc(m.id)}"><ha-icon icon="${m.icon}"></ha-icon>${esc(m.text)}</div>`).join("");
     const master = lights.length > 1 ? this._dimCard({ icon: "mdi:lightbulb-group", key: "master", name: "All lights", sub: this._lightsSub(lights, sum), sum, ids, margin: "margin-bottom:16px;" }) : "";
     const order = CONTROL_DOMAINS;
-    const devs = this._dropDupTVs(this._controllable(room)).sort((a, b) => order.indexOf(domainOf(a.entity_id)) - order.indexOf(domainOf(b.entity_id)) || (a.attributes.friendly_name || "").localeCompare(b.attributes.friendly_name || ""));
+    const devs = this._controllable(room).filter((s) => domainOf(s.entity_id) !== "media_player").sort((a, b) => order.indexOf(domainOf(a.entity_id)) - order.indexOf(domainOf(b.entity_id)) || (a.attributes.friendly_name || "").localeCompare(b.attributes.friendly_name || ""));
     const rows = devs.map((s) => this._device(s, room)).join("");
+    const media = this._roomMedia(room);
     return `<div class="head"><button class="back glass" data-back><ha-icon icon="mdi:chevron-left"></ha-icon></button><h1>${esc(room.name)}</h1>${lights.length ? `<button class="back glass hbtn" data-openpicker><ha-icon icon="mdi:palette"></ha-icon></button>` : ""}</div>
-      ${chips ? `<div class="chips">${chips}</div>` : ""}${master}${rows || '<div class="empty">No controllable devices in this room.</div>'}${this._groupSheet()}`;
+      ${chips ? `<div class="chips">${chips}</div>` : ""}${media}${master}${rows || '<div class="empty">No controllable devices in this room.</div>'}${this._groupSheet()}`;
   }
 
   _label(s, room) {
@@ -1330,6 +1360,13 @@ class GlassHomeCard extends HTMLElement {
     if (fl) { this._floor = fl.dataset.floor; this._refs = null; this._render(); return; }
     const act = t.closest("[data-act]");
     if (act && act.tagName !== "INPUT") { e.stopPropagation(); this._act(act); return; }
+    const mx = t.closest("[data-mpx]");
+    if (mx) {
+      const set = (this._mpOpen ||= new Set());
+      set.has(mx.dataset.mpx) ? set.delete(mx.dataset.mpx) : set.add(mx.dataset.mpx);
+      mx.closest(".mcard").classList.toggle("open");
+      return;
+    }
     const tile = t.closest("[data-tile]");
     if (tile) {
       const k = tile.dataset.tile;
