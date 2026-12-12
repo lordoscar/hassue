@@ -944,12 +944,17 @@ class GlassHomeCard extends HTMLElement {
     const lit = sum.on.length > 0;
     const chips = this._meta(room).map((m) => `<div class="chip glass ${m.alert ? "alert" : ""}" data-more="${esc(m.id)}"><ha-icon icon="${m.icon}"></ha-icon>${esc(m.text)}</div>`).join("");
     const master = lights.length > 1 ? this._dimCard({ icon: "mdi:lightbulb-group", key: "master", name: "All lights", sub: this._lightsSub(lights, sum), sum, ids, margin: "margin-bottom:16px;" }) : "";
-    const order = CONTROL_DOMAINS;
-    const devs = this._controllable(room).filter((s) => domainOf(s.entity_id) !== "media_player").sort((a, b) => order.indexOf(domainOf(a.entity_id)) - order.indexOf(domainOf(b.entity_id)) || (a.attributes.friendly_name || "").localeCompare(b.attributes.friendly_name || ""));
-    const rows = devs.map((s) => this._device(s, room)).join("");
+    const GROUPS = [["Lights", ["light"]], ["Switches", ["switch", "input_boolean"]], ["Climate", ["climate", "humidifier"]], ["Shades", ["cover"]], ["Fans", ["fan"]]];
+    const name = (s) => s.attributes.friendly_name || "";
+    const devs = this._controllable(room).sort((a, b) => name(a).localeCompare(name(b)));
+    const section = (title, body) => (body ? `<div class="section" data-key="sec-${title}">${title}</div>${body}` : "");
+    const groups = GROUPS.map(([title, domains]) => {
+      const rows = devs.filter((s) => domains.includes(domainOf(s.entity_id))).map((s) => this._device(s, room)).join("");
+      return section(title, (title === "Lights" ? master : "") + rows);
+    }).join("");
     const media = this._roomMedia(room);
     return `<div class="head"><button class="back glass" data-back><ha-icon icon="mdi:chevron-left"></ha-icon></button><h1>${esc(room.name)}</h1>${lights.length ? `<button class="back glass hbtn" data-openpicker><ha-icon icon="mdi:palette"></ha-icon></button>` : ""}</div>
-      ${chips ? `<div class="chips">${chips}</div>` : ""}${media}${master}${rows || '<div class="empty">No controllable devices in this room.</div>'}${this._groupSheet()}`;
+      ${chips ? `<div class="chips">${chips}</div>` : ""}${section("Media", media)}${groups || (media ? "" : '<div class="empty">No controllable devices in this room.</div>')}${this._groupSheet()}`;
   }
 
   _label(s, room) {
