@@ -230,9 +230,9 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card.tcard .switch { grid-area:sw; justify-self:center; align-self:end; width:40px; height:24px; border-radius:12px; }
 .card.tcard .switch::after { width:20px; height:20px; }
 .card.tcard .switch.on::after { transform:translateX(16px); }
-.card.tcard .grow { grid-area:gr; min-width:0; align-self:end; }
+.card.tcard .grow { grid-area:gr; min-width:0; align-self:center; position:relative; width:100%; }
 .card.tcard .name { font-size:14px; line-height:1.2; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; overflow-wrap:break-word; hyphens:auto; -webkit-hyphens:auto; }
-.card.tcard .sub { font-size:12px; }
+.card.tcard .sub { font-size:12px; position:absolute; left:0; right:0; top:100%; }
 .card.tcard:not(.vdrag) .sub { visibility:hidden; }
 .card.tcard.glass { background:linear-gradient(rgba(25,20,30,var(--dk)), rgba(25,20,30,var(--dk))), linear-gradient(100deg in oklab, var(--c1), var(--c2), var(--c3), var(--c4)); transition:--dk .5s ease, --c1 .8s ease, --c2 .8s ease, --c3 .8s ease, --c4 .8s ease, transform .15s; }
 .card.tcard.lit { --dk:calc((1 - var(--p)) * .6); }
