@@ -527,8 +527,58 @@ class GlassHomeCard extends HTMLElement {
   getCardSize() { return 12; }
 
   set hass(hass) {
-    this._hass = hass;
+    this._raw = hass;
+    this._applyOpt();
     this._render();
+  }
+
+  // Optimistic overlay: a value you just set is shown for a few seconds (or until HA reports it) so changes feel instant.
+  _applyOpt() {
+    const raw = this._raw, opt = this._opt || (this._opt = {});
+    const now = Date.now();
+    let live = false;
+    for (const id of Object.keys(opt)) {
+      const o = opt[id], real = raw.states[id];
+      const done = !real || now > o.exp || (real.state === o.state && Object.entries(o.check).every(([k, v]) => {
+        const r = k === "state" ? real.state : real.attributes[k];
+        return typeof v === "number" ? Math.abs((r ?? 0) - v) <= (k === "volume_level" ? 0.02 : k === "brightness" ? 4 : 1) : r === v;
+      }));
+      if (done) delete opt[id]; else live = true;
+    }
+    if (!live) { this._hass = raw; return; }
+    const states = { ...raw.states };
+    for (const id of Object.keys(opt)) {
+      const o = opt[id];
+      states[id] = { ...raw.states[id], state: o.state, attributes: { ...raw.states[id].attributes, ...o.attrs } };
+    }
+    this._hass = { ...raw, states };
+    clearTimeout(this._optTimer);
+    this._optTimer = setTimeout(() => { this._applyOpt(); this._refs = null; this._render(); }, 3100);
+  }
+
+  _optimistic(d, s, data) {
+    const ids = [].concat(data.entity_id || []);
+    const on = d === "light" || d === "switch" || d === "fan" || d === "input_boolean";
+    for (const id of ids) {
+      const cur = this._hass.states[id];
+      if (!cur) continue;
+      let state = cur.state, attrs = {}, check = {};
+      if (on && s === "turn_off") state = "off";
+      else if (on && s === "turn_on") {
+        state = "on";
+        if (d === "light") {
+          if (data.brightness_pct != null) attrs.brightness = Math.round(data.brightness_pct * 2.55);
+          else if (data.brightness != null) attrs.brightness = data.brightness;
+          if (attrs.brightness != null) check.brightness = attrs.brightness;
+          for (const k of ["rgb_color", "hs_color", "xy_color", "color_temp_kelvin"]) if (data[k] != null) { attrs[k] = data[k]; attrs.color_mode = k === "color_temp_kelvin" ? "color_temp" : k.replace("_color", ""); }
+        }
+      } else if (d === "homeassistant" && s === "toggle" && ["light", "switch", "fan", "input_boolean"].includes(domainOf(id))) state = cur.state === "on" ? "off" : "on";
+      else if (d === "media_player" && s === "volume_set") { attrs.volume_level = data.volume_level; check.volume_level = data.volume_level; }
+      else if (d === "climate" && s === "set_temperature" && data.temperature != null) { attrs.temperature = data.temperature; check.temperature = data.temperature; }
+      else if (d === "cover" && s === "set_cover_position") { attrs.current_position = data.position; check.current_position = data.position; }
+      else continue;
+      (this._opt || (this._opt = {}))[id] = { state, attrs, check, exp: Date.now() + 3000 };
+    }
   }
 
   /* --- data helpers --- */
@@ -1358,7 +1408,12 @@ class GlassHomeCard extends HTMLElement {
 
   /* --- events --- */
   _more(id) { this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true })); }
-  _call(d, s, data) { this._hass.callService(d, s, data); }
+  _call(d, s, data) {
+    this._optimistic(d, s, data);
+    this._raw.callService(d, s, data);
+    this._applyOpt();
+    if (!this._dragging) { this._refs = null; this._render(); }
+  }
 
   _click(e) {
     if (this._swallow) return;
