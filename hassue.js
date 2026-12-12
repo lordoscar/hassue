@@ -15,6 +15,7 @@ const DEFAULT_ICONS = {
 const WARM = [255, 184, 108];
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtN = (v, d = 0) => (isNaN(v) ? "–" : Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
 const domainOf = (id) => id.split(".")[0];
 
 /* ---------- model: floors -> areas -> entities, built from registries ---------- */
@@ -42,12 +43,19 @@ export function buildModel({ floors, areas, devices, entities }) {
     }));
   const orphan = areas.filter((a) => !a.floor_id || !known.has(a.floor_id)).map(toRoom);
   if (orphan.length) result.push({ id: "_other", name: "Other", icon: null, rooms: orphan });
-  return { floors: result, home };
+  const energy = {};
+  for (const e of entities) {
+    if (e.platform !== "tibber" || e.disabled_by || !e.unique_id || !e.entity_id.startsWith("sensor.")) continue;
+    const m = e.unique_id.match(/_(month_cost|month_cons|peak_hour_time|peak_hour|rt_[A-Za-z0-9]+)$/);
+    if (m) energy[m[1]] = e.entity_id;
+    else if (/^[0-9a-f-]{36}$/.test(e.unique_id)) energy.price = e.entity_id;
+  }
+  return { floors: result, home, energy: energy.rt_accumulatedConsumption ? energy : null };
 }
 
 const WEATHER_ICONS = { "clear-night": "night", cloudy: "cloudy", fog: "fog", hail: "hail", lightning: "lightning", "lightning-rainy": "lightning-rainy", partlycloudy: "partly-cloudy", pouring: "pouring", rainy: "rainy", snowy: "snowy", "snowy-rainy": "snowy-rainy", sunny: "sunny", windy: "windy", "windy-variant": "windy-variant", exceptional: "alert-outline" };
 const weatherIcon = (c) => `mdi:weather-${WEATHER_ICONS[c] || "partly-cloudy"}`;
-const DETAIL_TITLES = { people: "People", alarm: "Alarm", locks: "Door locks", outside: "Weather", lights: "Lights", plugs: "Smart plugs", climate: "Climate" };
+const DETAIL_TITLES = { people: "People", alarm: "Alarm", locks: "Door locks", outside: "Weather", lights: "Lights", plugs: "Smart plugs", climate: "Climate", energy: "Energy" };
 function ago(iso) {
   if (!iso) return "";
   const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -295,6 +303,15 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .abtn[disabled] { opacity:.4; pointer-events:none; }
 .alertbg { background:rgba(255,69,58,.2); }
 .code { width:100%; box-sizing:border-box; margin-top:12px; height:40px; border-radius:12px; border:1px solid rgba(255,255,255,.14); background:rgba(0,0,0,.25); color:#fff; font:500 16px inherit; font-family:inherit; padding:0 12px; outline:none; letter-spacing:3px; }
+.echart { padding:14px; }
+.ecap { font-size:13px; opacity:.75; margin-bottom:10px; min-height:18px; }
+.ebars { display:flex; align-items:flex-end; gap:2px; height:130px; }
+.ebar { flex:1; height:100%; display:flex; flex-direction:column; align-items:center; cursor:pointer; min-width:0; }
+.eb { flex:1; width:100%; display:flex; align-items:flex-end; min-height:0; }
+.eb i { display:block; width:100%; border-radius:3px 3px 1px 1px; background:linear-gradient(180deg,#ffb86c,#ff7a45); opacity:.7; transition:height .5s cubic-bezier(.2,.8,.2,1), opacity .2s; }
+.ebar.today i { opacity:1; } .ebar.sel i { opacity:1; box-shadow:0 0 0 1.5px #fff; }
+.ebar.empty { cursor:default; } .ebar.empty .eb i { background:rgba(255,255,255,.1); height:3px !important; border-radius:2px; opacity:1; }
+.ebar span { height:14px; font-size:9px; opacity:.55; margin-top:4px; white-space:nowrap; }
 .whero { display:flex; align-items:center; gap:18px; --mdc-icon-size:64px; padding:18px; }
 .wt { font-size:46px; font-weight:700; line-height:1; }
 .wstats { border-radius:14px; display:grid; grid-template-columns:1fr 1fr; gap:14px 10px; padding:14px; margin-bottom:6px; }
@@ -595,9 +612,9 @@ class GlassHomeCard extends HTMLElement {
     if (!this._hass || !this._model) return;
     const room = this._room && this._rooms().find((r) => r.id === this._room);
     const home = this._model.home || {};
-    const watch = room ? [...room.entities, ...(home.media_player || [])] : [...this._rooms().flatMap((r) => r.entities), ...Object.values(home).flat()];
+    const watch = room ? [...room.entities, ...(home.media_player || [])] : [...this._rooms().flatMap((r) => r.entities), ...Object.values(home).flat(), ...Object.values(this._model.energy || {})];
     const refs = watch.map((id) => this._hass.states[id]);
-    refs.push(this._floor, this._detail, this._keypad && this._keypad.code, this._fcVer, this._room, this._picker, this._mode, this._sel, this._groupsVer, this._vsHide, this._grp, this._lviewVer);
+    refs.push(this._floor, this._detail, this._keypad && this._keypad.code, this._fcVer, this._room, this._picker, this._mode, this._sel, this._groupsVer, this._vsHide, this._grp, this._lviewVer, this._enVer, this._eSel);
     if (this._refs && refs.length === this._refs.length && refs.every((r, i) => r === this._refs[i])) return;
     if (this._dragging) return;
     this._refs = refs;
@@ -706,6 +723,9 @@ class GlassHomeCard extends HTMLElement {
       const unit = w.attributes.temperature_unit || this._hass.config?.unit_system?.temperature || "°C";
       tile("outside", weatherIcon(w.state), `${Math.round(w.attributes.temperature * 10) / 10}${unit}`, `Outside · ${w.state.replace(/-/g, " ")}`);
     }
+
+    const en = this._energyNow();
+    if (en) tile("energy", "mdi:flash", `${fmtN(en.kwh, 1)} kWh`, `${fmtN(en.cost, 0)} ${en.cur} today`);
 
     const rooms = this._rooms();
     const lights = rooms.flatMap((r) => this._lights(r));
@@ -848,6 +868,8 @@ class GlassHomeCard extends HTMLElement {
   /* --- detail views (opened from summary) --- */
   _openDetail(key) {
     this._detail = key;
+    this._eSel = null;
+    if (key === "energy") this._loadEnergy();
     history.pushState({ glassDetail: key }, "");
     this._refs = null;
     this._render();
@@ -865,6 +887,7 @@ class GlassHomeCard extends HTMLElement {
       case "locks": body = st(home.lock).map((l) => this._lockCard(l)).join(""); break;
       case "outside": body = this._weatherView(st(home.weather)[0]); break;
       case "lights": body = this._lightsDetail(); break;
+      case "energy": body = this._energyView(); break;
       case "plugs":
       case "climate": {
         const dom = this._detail === "plugs" ? "switch" : "climate";
@@ -990,6 +1013,72 @@ class GlassHomeCard extends HTMLElement {
       return `<div class="day"><span class="dn">${i === 0 ? "Today" : new Date(d.datetime).toLocaleDateString(undefined, { weekday: "short" })}</span><ha-icon icon="${weatherIcon(d.condition)}"></ha-icon><span class="pp">${d.precipitation_probability != null ? `${d.precipitation_probability}%` : ""}</span><span class="tl">${Math.round(l)}°</span><div class="rng"><i style="left:${((l - lo) / span) * 100}%;width:${Math.max(6, ((d.temperature - l) / span) * 100)}%"></i></div><span class="th">${Math.round(d.temperature)}°</span></div>`;
     }).join("")}</div>` : "";
     return `${hero}${stats}${hours}${days}${a.attribution ? `<div class="attr">${esc(a.attribution)}</div>` : ""}`;
+  }
+
+  /* --- energy (Tibber) --- */
+  _energyNow() {
+    const e = this._model.energy;
+    if (!e) return null;
+    const num = (k) => { const s = e[k] && this._hass.states[e[k]]; return s && !["unavailable", "unknown"].includes(s.state) ? { v: +s.state, s } : null; };
+    const kwh = num("rt_accumulatedConsumption"), cost = num("rt_accumulatedCost");
+    if (!kwh) return null;
+    return {
+      kwh: kwh.v, cost: cost ? cost.v : NaN, cur: cost?.s.attributes.unit_of_measurement || "kr",
+      power: num("rt_power")?.v, price: num("price")?.v, priceUnit: num("price")?.s.attributes.unit_of_measurement || "",
+      avg: num("rt_averagePower")?.v, min: num("rt_minPower")?.v, max: num("rt_maxPower")?.v, est: num("rt_estimatedHourConsumption")?.v,
+      mCost: num("month_cost")?.v, mKwh: num("month_cons")?.v, peak: num("peak_hour")?.v, peakTime: e.peak_hour_time && this._hass.states[e.peak_hour_time]?.state,
+    };
+  }
+
+  async _loadEnergy() {
+    const e = this._model.energy;
+    if (!e || !this._hass.callWS) return;
+    if (this._en && Date.now() - this._en.t < 300000) return;
+    this._en = { ...(this._en || {}), t: Date.now() };
+    const start = new Date(); start.setDate(1); start.setHours(0, 0, 0, 0);
+    const ids = [e.rt_accumulatedConsumption, e.rt_accumulatedCost];
+    try {
+      const res = await this._hass.callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), statistic_ids: ids, period: "day", types: ["change"] });
+      const days = new Map();
+      ids.forEach((id, i) => (res?.[id] || []).forEach((p) => {
+        const d = new Date(typeof p.start === "number" ? p.start : Date.parse(p.start)).getDate();
+        const o = days.get(d) || { d, kwh: 0, cost: 0 };
+        o[i ? "cost" : "kwh"] = p.change || 0;
+        days.set(d, o);
+      }));
+      this._en = { t: Date.now(), days: [...days.values()].sort((a, b) => a.d - b.d) };
+    } catch { this._en = { t: Date.now(), days: [] }; }
+    this._enVer = (this._enVer || 0) + 1;
+    this._render();
+  }
+
+  _energyView() {
+    const n = this._energyNow();
+    if (!n) return "";
+    const stat = (icon, label, v) => (v == null || v === "" ? "" : `<div class="wstat"><ha-icon icon="${icon}"></ha-icon><div><b>${esc(v)}</b><span>${label}</span></div></div>`);
+    const pw = n.power == null ? null : n.power >= 1000 ? `${fmtN(n.power / 1000, 2)} kW` : `${fmtN(n.power)} W`;
+    const hero = `<div class="dev glass whero" data-key="ehero"><ha-icon icon="mdi:flash"></ha-icon>
+      <div><div class="wt">${pw ?? "–"}</div><div class="sub">Now${n.price != null ? ` · ${fmtN(n.price, 2)} ${esc(n.priceUnit)}` : ""}</div></div></div>`;
+    const today = `<div class="section">Today</div><div class="wstats glass" data-key="etoday">${stat("mdi:lightning-bolt", "Usage", `${fmtN(n.kwh, 1)} kWh`)}${stat("mdi:cash", "Cost", `${fmtN(n.cost, 0)} ${n.cur}`)}${stat("mdi:chart-timeline-variant", "Average power", n.avg != null ? `${fmtN(n.avg)} W` : null)}${stat("mdi:clock-fast", "Est. this hour", n.est != null ? `${fmtN(n.est, 1)} kWh` : null)}${stat("mdi:arrow-up-bold", "Peak power", n.max != null ? `${fmtN(n.max)} W` : null)}${stat("mdi:arrow-down-bold", "Lowest power", n.min != null ? `${fmtN(n.min)} W` : null)}</div>`;
+
+    const now = new Date(), dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), dom = now.getDate();
+    const days = (this._en?.days || []).map((d) => (d.d === dom ? { ...d, kwh: n.kwh, cost: isNaN(n.cost) ? d.cost : n.cost } : d));
+    if (!days.some((d) => d.d === dom)) days.push({ d: dom, kwh: n.kwh, cost: isNaN(n.cost) ? 0 : n.cost });
+    const max = Math.max(1, ...days.map((d) => d.kwh));
+    const byDay = new Map(days.map((d) => [d.d, d]));
+    const sel = this._eSel != null && byDay.get(this._eSel) ? byDay.get(this._eSel) : null;
+    const month = now.toLocaleDateString(undefined, { month: "long" });
+    const bars = Array.from({ length: dim }, (_, i) => {
+      const d = byDay.get(i + 1);
+      return `<div class="ebar ${d ? "" : "empty"} ${i + 1 === dom ? "today" : ""} ${sel && sel.d === i + 1 ? "sel" : ""}" ${d ? `data-eday="${i + 1}"` : ""}><div class="eb"><i style="height:${d ? Math.max(3, (d.kwh / max) * 100) : 0}%"></i></div><span>${(i + 1) % 5 === 0 || i === 0 ? i + 1 : ""}</span></div>`;
+    }).join("");
+    const mKwh = n.mKwh ?? days.reduce((a, d) => a + d.kwh, 0), mCost = n.mCost ?? days.reduce((a, d) => a + d.cost, 0);
+    const caption = sel ? `${new Date(now.getFullYear(), now.getMonth(), sel.d).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })} · ${fmtN(sel.kwh, 1)} kWh · ${fmtN(sel.cost, 0)} ${n.cur}` : `Tap a day for details`;
+    const chart = `<div class="section">${esc(month)}</div><div class="dev glass echart" data-key="echart"><div class="ecap">${esc(caption)}</div><div class="ebars">${bars}</div></div>`;
+    const top = days.length ? days.reduce((a, b) => (b.kwh > a.kwh ? b : a)) : null;
+    const proj = dom ? (mCost / dom) * dim : null;
+    const analysis = `<div class="wstats glass" data-key="emonth">${stat("mdi:cash-multiple", "Cost so far", `${fmtN(mCost, 0)} ${n.cur}`)}${stat("mdi:lightning-bolt", "Usage so far", `${fmtN(mKwh, 0)} kWh`)}${stat("mdi:calendar-end", "Projected cost", proj != null ? `${fmtN(proj, 0)} ${n.cur}` : null)}${stat("mdi:chart-bar", "Daily average", dom ? `${fmtN(mKwh / dom, 1)} kWh` : null)}${stat("mdi:trending-up", top ? `Highest day · ${top.d} ${now.toLocaleDateString(undefined, { month: "short" })}` : "Highest day", top ? `${fmtN(top.kwh, 1)} kWh` : null)}${stat("mdi:flash-alert", "Peak hour", n.peak != null ? `${fmtN(n.peak, 1)} kWh${n.peakTime && !isNaN(Date.parse(n.peakTime)) ? ` · ${new Date(n.peakTime).toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${new Date(n.peakTime).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}` : ""}` : null)}</div>`;
+    return hero + today + chart + analysis;
   }
 
   async _loadForecast(id) {
@@ -1468,6 +1557,8 @@ class GlassHomeCard extends HTMLElement {
     const gr = t.closest("[data-grp]");
     if (gr) { this._grp = gr.dataset.grp; this._refs = null; this._render(); return; }
     if (t.closest("[data-grpclose]") && !t.closest(".sheet")) { this._grp = null; this._refs = null; this._render(); return; }
+    const ed = t.closest("[data-eday]");
+    if (ed) { this._eSel = this._eSel === +ed.dataset.eday ? null : +ed.dataset.eday; this._enVer = (this._enVer || 0) + 1; this._render(); return; }
     const dt = t.closest("[data-detail]");
     if (dt) { this._openDetail(dt.dataset.detail); return; }
     const fl = t.closest("[data-floor]");

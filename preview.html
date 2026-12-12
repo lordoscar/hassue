@@ -80,6 +80,10 @@ const conds = ["sunny", "partlycloudy", "cloudy", "rainy", "snowy", "clear-night
 const mk = () => ({
   states: { ...states },
   async callWS(msg) {
+    if (msg.type === "recorder/statistics_during_period") {
+      const n = new Date().getDate();
+      return Object.fromEntries(msg.statistic_ids.map((id, k) => [id, Array.from({ length: n }, (_, i) => ({ start: new Date(new Date().getFullYear(), new Date().getMonth(), i + 1).getTime(), change: (k ? 1 : 0.08) * (10 + ((i * 7) % 23) + (i % 5) * 3) * (k ? 2.7 : 1) }))]));
+    }
     if (msg.type !== "call_service") return null;
     const hourly = msg.service_data.type === "hourly", id = msg.target.entity_id;
     const forecast = Array.from({ length: hourly ? 24 : 7 }, (_, i) => ({
