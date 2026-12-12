@@ -1320,5 +1320,13 @@ class GlassHomeStrategy extends HTMLElement {
   }
 }
 customElements.define("ll-strategy-dashboard-glass-home", GlassHomeStrategy);
+window.customStrategies = window.customStrategies || [];
+window.customStrategies.push({
+  type: "glass-home",
+  strategyType: "dashboard",
+  name: "Hassue",
+  description: "Automatic iOS-style glass dashboard built from your floors, areas and devices.",
+  documentationURL: "https://github.com/lordoscar/hassue",
+});
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "glass-home-card", name: "Glass Home", description: "iOS-style home overview" });
