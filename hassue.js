@@ -249,11 +249,11 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.14)); pointer-events:none; opacity:0; transition:opacity .6s; }
 .card.lit::before { opacity:1; }
 .card > * { position:relative; z-index:1; }
-.card.rhead { margin:calc(-1 * max(16px, env(safe-area-inset-top))) -16px 16px; border-radius:0 0 8px 8px; padding:calc(max(16px, env(safe-area-inset-top)) + 20px) 20px 14px; }
+.card.rhead { position:sticky; top:0; z-index:5; margin:calc(-1 * max(16px, env(safe-area-inset-top))) -16px 16px; border-radius:0 0 8px 8px; padding:calc(max(16px, env(safe-area-inset-top)) + 4px) 20px 4px; }
 .card.rhead.nodim { padding-bottom:26px; }
-.card.rhead .name { font-size:28px; font-weight:700; }
-.card.rhead .sub { font-size:15px; }
-.card.rhead .row { gap:12px; margin-bottom:22px; }
+.card.rhead .name { font-size:22px; font-weight:700; }
+.card.rhead .sub { display:none; }
+.card.rhead .row { gap:12px; margin-bottom:6px; }
 .card.rhead .dim { margin:0 -4px 6px; }
 .rb { width:40px; height:40px; border-radius:50%; border:0; background:rgba(0,0,0,.22); color:#fff; display:flex; align-items:center; justify-content:center; flex:none; cursor:pointer; --mdc-icon-size:22px; padding:0; transition:background .3s, scale .2s; text-shadow:none; }
 .rb:active { scale:.92; }
@@ -520,10 +520,8 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .app.light .spill.mute, .app.light .stile.mute { opacity:.7; }
 .app.light .menu { background:rgba(250,250,252,.98) !important; color:#1c1c1e; }
 .app.light .menu button:active { background:rgba(0,0,0,.08); }
-.app.light .navbar > div { background:rgba(248,248,251,.85); border-color:rgba(0,0,0,.08); color:#1c1c1e; }
 .app.light .tabbar { background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,.45)); border-color:rgba(255,255,255,.8); box-shadow:0 8px 24px rgba(0,0,0,.14), 0 1px 3px rgba(0,0,0,.08), inset 0 1px 0 #fff; }
 .app.light .tbind { background:rgba(0,0,0,.08); box-shadow:inset 0 1px 2px rgba(0,0,0,.1); }
-.app.light .navbar button { color:#1c1c1e; }
 .app.light .tabbar button { color:rgba(0,0,0,.45); }
 .app.light .tabbar button.on { color:#1c1c1e; }
 .app.light .sheet { background:rgba(250,250,252,.97); color:#1c1c1e; }
@@ -543,11 +541,6 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .skel i { display:block; height:92px; border-radius:14px; margin-bottom:12px; background:linear-gradient(100deg,rgba(255,255,255,.05) 30%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.05) 70%) 0 0/300% 100%; animation:shimmer 1.4s linear infinite; }
 .skel i.t { width:40%; height:38px; margin:8px 0 20px; }
 @keyframes shimmer { from { background-position:100% 0; } to { background-position:-100% 0; } }
-.navbar { position:sticky; top:0; z-index:5; height:0; pointer-events:none; }
-.navbar > div { position:absolute; top:0; left:-16px; right:-16px; height:calc(44px + max(0px,env(safe-area-inset-top))); padding-top:max(0px,env(safe-area-inset-top)); display:flex; align-items:center; justify-content:center; font-size:17px; font-weight:600; background:rgba(28,29,34,.8); backdrop-filter:blur(20px) saturate(160%); -webkit-backdrop-filter:blur(20px) saturate(160%); border-bottom:1px solid rgba(255,255,255,.08); opacity:0; transition:opacity .2s; --mdc-icon-size:26px; }
-.app.scrolled .navbar > div { opacity:1; pointer-events:auto; }
-.navbar button { position:absolute; left:8px; bottom:0; height:44px; width:44px; border:0; background:none; color:#fff; display:none; align-items:center; justify-content:center; padding:0; cursor:pointer; }
-.app:not(.home):not(.tabv) .navbar button { display:flex; }
 .tabbar { position:fixed; left:50%; bottom:calc(10px + env(safe-area-inset-bottom)); z-index:8; width:min(calc(100% - 32px), 420px); translate:-50% 0; display:flex; padding:5px; border-radius:34px; background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06)); backdrop-filter:blur(22px) saturate(190%) brightness(1.05); -webkit-backdrop-filter:blur(22px) saturate(190%) brightness(1.05); border:1px solid rgba(255,255,255,.16); box-shadow:0 8px 28px rgba(0,0,0,.28), 0 1px 3px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.08), inset 0 0 14px rgba(255,255,255,.06); transition:transform .4s cubic-bezier(.2,.8,.2,1), opacity .3s; }
 .tabbar.hide { transform:translateY(160%); opacity:0; pointer-events:none; }
 .tbind { position:absolute; top:5px; bottom:5px; left:0; width:0; border-radius:30px; background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.12)); box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 2px 8px rgba(0,0,0,.18); transition:left .45s cubic-bezier(.3,1.3,.5,1), width .45s cubic-bezier(.3,1.3,.5,1); pointer-events:none; }
@@ -633,24 +626,6 @@ class GlassHomeCard extends HTMLElement {
   }
 
   _scrollTop(y) { const sc = this._scroller(); if (y == null) return sc ? sc.scrollTop : 0; sc?.scrollTo?.(0, y); window.scrollTo(0, y); }
-
-  _bindScroll() {
-    const sc = this._scroller();
-    if (!sc || sc === this._scEl) return;
-    const tgt = (n) => (n === document.scrollingElement ? document : n);
-    if (this._scEl) tgt(this._scEl).removeEventListener("scroll", this._onScroll);
-    this._scEl = sc;
-    this._onScroll ||= () => {
-      if (this._raf) return;
-      this._raf = requestAnimationFrame(() => {
-        this._raf = 0;
-        const app = this.shadowRoot.querySelector(".app");
-        const t = this.shadowRoot.querySelector(".inner h1, .inner .rhead .name");
-        if (app && t) app.classList.toggle("scrolled", t.getBoundingClientRect().bottom < 56);
-      });
-    };
-    tgt(sc).addEventListener("scroll", this._onScroll, { passive: true });
-  }
 
   // Left-edge swipe goes back: the view follows the finger and either commits (history.back) or springs back.
   _initSwipeBack() {
@@ -826,7 +801,7 @@ class GlassHomeCard extends HTMLElement {
     const key = `${room ? room.id : this._detail ? "d:" + this._detail : "home"}|${this._picker ? "p" : ""}`;
     let inner = this.shadowRoot.querySelector(".inner");
     if (!inner) {
-      this.shadowRoot.innerHTML = `<style>${STYLE}</style><div class="app"><button class="menubtn glass" data-menu aria-label="Menu"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button><div class="menu glass" data-menupanel><button data-kiosk><ha-icon icon="mdi:home-assistant"></ha-icon><span></span></button><button data-reload><ha-icon icon="mdi:refresh"></ha-icon><span>Reload dashboard</span></button></div><div class="navbar"><div><button data-back aria-label="Back"><ha-icon icon="mdi:chevron-left"></ha-icon></button><span data-ntitle></span></div></div><div class="inner"></div><nav class="tabbar hide" data-tabbar><i class="tbind"></i>${TABS.filter(([k]) => this._hasTab(k)).map(([k, ic, l]) => `<button data-tab="${k}"><ha-icon icon="${ic}"></ha-icon><span>${l}</span></button>`).join("")}</nav></div>`;
+      this.shadowRoot.innerHTML = `<style>${STYLE}</style><div class="app"><button class="menubtn glass" data-menu aria-label="Menu"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button><div class="menu glass" data-menupanel><button data-kiosk><ha-icon icon="mdi:home-assistant"></ha-icon><span></span></button><button data-reload><ha-icon icon="mdi:refresh"></ha-icon><span>Reload dashboard</span></button></div><div class="inner"></div><nav class="tabbar hide" data-tabbar><i class="tbind"></i>${TABS.filter(([k]) => this._hasTab(k)).map(([k, ic, l]) => `<button data-tab="${k}"><ha-icon icon="${ic}"></ha-icon><span>${l}</span></button>`).join("")}</nav></div>`;
       this._syncKiosk();
       inner = this.shadowRoot.querySelector(".inner");
     }
@@ -844,7 +819,6 @@ class GlassHomeCard extends HTMLElement {
     tbar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === (tabv ? this._detail : "home")));
     this._placeTab(tbar);
     if (!tbar._ro && window.ResizeObserver) { tbar._ro = new ResizeObserver(() => this._placeTab(tbar)); tbar._ro.observe(tbar); }
-    this.shadowRoot.querySelector("[data-ntitle]").textContent = room ? room.name : this._detail ? DETAIL_TITLES[this._detail] || "" : "Home";
     if (!app.classList.contains("home")) this.shadowRoot.querySelector("[data-menupanel]").classList.remove("open");
     const html = this._picker && room ? this._pickerView(room) : room ? this._roomView(room) : this._detail ? this._detailView() : this._homeView();
     const tpl = document.createElement("template");
@@ -857,14 +831,12 @@ class GlassHomeCard extends HTMLElement {
       void inner.offsetWidth;
       const prev = this._prevDepth;
       inner.classList.add(prev == null || prev === depth ? "enter" : depth > prev ? "enter-fwd" : "enter-back");
-      app.classList.remove("scrolled");
     } else morph(inner, tpl.content);
     this._prevDepth = depth;
     if (this._closing) this.shadowRoot.querySelector(".sheetbg")?.classList.add("out");
     this.shadowRoot.querySelectorAll(".slider").forEach((el) => el.style.setProperty("--v", `${el.value}%`));
     this._rendered = true;
-    this._bindScroll();
-    if (this._restoreY != null) { const y = this._restoreY; this._restoreY = null; requestAnimationFrame(() => { this._scrollTop(y); this._onScroll?.(); }); }
+    if (this._restoreY != null) { const y = this._restoreY; this._restoreY = null; requestAnimationFrame(() => { this._scrollTop(y); }); }
   }
 
   _placeTab(tbar) {
