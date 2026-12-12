@@ -204,6 +204,11 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.14)); pointer-events:none; opacity:0; transition:opacity .6s; }
 .card.lit::before { opacity:1; }
 .card > * { position:relative; z-index:1; }
+.card.rhead { padding-top:16px; margin-top:4px; }
+.card.rhead .name { font-size:22px; font-weight:700; }
+.card.rhead .row { gap:10px; }
+.rb { width:36px; height:36px; border-radius:50%; border:0; background:rgba(0,0,0,.22); color:#fff; display:flex; align-items:center; justify-content:center; flex:none; cursor:pointer; --mdc-icon-size:22px; padding:0; transition:background .3s, scale .2s; text-shadow:none; }
+.rb:active { scale:.92; }
 .card.nodim { padding-bottom:14px; }
 .dim { height:34px; margin:2px -4px 0; display:flex; align-items:center; touch-action:none; cursor:pointer; }
 .track { position:relative; width:100%; height:4px; border-radius:2px; background:rgba(0,0,0,.28); }
@@ -539,15 +544,15 @@ class GlassHomeCard extends HTMLElement {
     return { on, dimmable, pct, gradient: lightGradient(on.map(lightRGB)) };
   }
 
-  _dimCard({ icon, name, sub, sum, ids, nav = "", margin = "", key = "" }) {
+  _dimCard({ icon, name, sub, sum, ids, nav = "", margin = "", key = "", lead = "", extra = "", cls = "" }) {
     const lit = sum.on.length > 0;
     const p = sum.pct;
-    return `<div class="card glass ${lit ? "lit" : ""} ${sum.dimmable ? "" : "nodim"}" data-key="${esc(key)}" style="${sum.gradient}--p:${p / 100};${margin}" ${nav}>
+    return `<div class="card glass ${cls} ${lit ? "lit" : ""} ${sum.dimmable ? "" : "nodim"}" data-key="${esc(key)}" style="${sum.gradient}--p:${p / 100};${margin}" ${nav}>
       <div class="shade"></div><div class="bar"></div>
       <div class="row">
-        <div class="ico"><ha-icon icon="${esc(icon)}"></ha-icon></div>
+        ${lead || `<div class="ico"><ha-icon icon="${esc(icon)}"></ha-icon></div>`}
         <div class="grow"><div class="name">${esc(name)}</div><div class="sub" data-sub="${esc(sub)}">${esc(sub)}</div></div>
-        <button class="switch ${lit ? "on" : ""}" data-act="lights" data-ids="${ids}" data-on="${lit ? 0 : 1}"></button>
+        ${extra}<button class="switch ${lit ? "on" : ""}" data-act="lights" data-ids="${ids}" data-on="${lit ? 0 : 1}"></button>
       </div>
       ${sum.dimmable ? `<div class="dim" data-dim data-ids="${ids}"><div class="track"><i style="width:${p}%"></i><b style="left:${p}%"></b></div></div>` : ""}
     </div>`;
@@ -943,17 +948,21 @@ class GlassHomeCard extends HTMLElement {
     const ids = lights.map((l) => l.entity_id).join(",");
     const lit = sum.on.length > 0;
     const chips = this._meta(room).map((m) => `<div class="chip glass ${m.alert ? "alert" : ""}" data-more="${esc(m.id)}"><ha-icon icon="${m.icon}"></ha-icon>${esc(m.text)}</div>`).join("");
-    const master = lights.length > 1 ? this._dimCard({ icon: "mdi:lightbulb-group", key: "master", name: "All lights", sub: this._lightsSub(lights, sum), sum, ids, margin: "margin-bottom:16px;" }) : "";
+    const header = lights.length
+      ? this._dimCard({ key: "rhead", cls: "rhead", name: room.name, sub: this._lightsSub(lights, sum), sum, ids, margin: "margin-bottom:12px;",
+        lead: '<button class="rb" data-back aria-label="Back"><ha-icon icon="mdi:chevron-left"></ha-icon></button>',
+        extra: '<button class="rb" data-openpicker aria-label="Light colours"><ha-icon icon="mdi:palette"></ha-icon></button>' })
+      : `<div class="head"><button class="back glass" data-back><ha-icon icon="mdi:chevron-left"></ha-icon></button><h1>${esc(room.name)}</h1></div>`;
     const GROUPS = [["Lights", ["light"]], ["Switches", ["switch", "input_boolean"]], ["Climate", ["climate", "humidifier"]], ["Shades", ["cover"]], ["Fans", ["fan"]]];
     const name = (s) => s.attributes.friendly_name || "";
     const devs = this._controllable(room).sort((a, b) => name(a).localeCompare(name(b)));
     const section = (title, body) => (body ? `<div class="section" data-key="sec-${title}">${title}</div>${body}` : "");
     const groups = GROUPS.map(([title, domains]) => {
       const rows = devs.filter((s) => domains.includes(domainOf(s.entity_id))).map((s) => this._device(s, room)).join("");
-      return section(title, (title === "Lights" ? master : "") + rows);
+      return section(title, rows);
     }).join("");
     const media = this._roomMedia(room);
-    return `<div class="head"><button class="back glass" data-back><ha-icon icon="mdi:chevron-left"></ha-icon></button><h1>${esc(room.name)}</h1>${lights.length ? `<button class="back glass hbtn" data-openpicker><ha-icon icon="mdi:palette"></ha-icon></button>` : ""}</div>
+    return `${header}
       ${chips ? `<div class="chips">${chips}</div>` : ""}${section("Media", media)}${groups || (media ? "" : '<div class="empty">No controllable devices in this room.</div>')}${this._groupSheet()}`;
   }
 
