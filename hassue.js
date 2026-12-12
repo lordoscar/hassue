@@ -212,6 +212,11 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card.rhead .dim { margin:0 -4px 6px; }
 .rb { width:40px; height:40px; border-radius:50%; border:0; background:rgba(0,0,0,.22); color:#fff; display:flex; align-items:center; justify-content:center; flex:none; cursor:pointer; --mdc-icon-size:22px; padding:0; transition:background .3s, scale .2s; text-shadow:none; }
 .rb:active { scale:.92; }
+.sechead { display:flex; align-items:center; justify-content:space-between; }
+.seg { display:flex; background:rgba(255,255,255,.08); border-radius:9px; padding:2px; letter-spacing:0; }
+.seg button { width:34px; height:26px; border:0; border-radius:7px; background:transparent; color:rgba(255,255,255,.5); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; --mdc-icon-size:18px; transition:background .3s, color .3s; }
+.seg button.on { background:rgba(255,255,255,.18); color:#fff; }
+.llist { display:block; }
 .lgrid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; }
 .card.tcard { padding:12px 12px 2px; }
 .card.tcard.nodim { padding-bottom:12px; }
@@ -476,6 +481,8 @@ class GlassHomeCard extends HTMLElement {
   connectedCallback() { this._syncKiosk(); }
   disconnectedCallback() { this._applyKiosk(false); }
 
+  _lightView() { return localStorage.getItem("glass-home-lights-view") === "list" ? "list" : "grid"; }
+
   _kioskOn() { return localStorage.getItem("glass-home-kiosk") !== "0" && !/[?&]edit=1/.test(location.search); }
   _setKiosk(on) { localStorage.setItem("glass-home-kiosk", on ? "1" : "0"); this._syncKiosk(); }
   _syncKiosk() {
@@ -522,7 +529,7 @@ class GlassHomeCard extends HTMLElement {
     const home = this._model.home || {};
     const watch = room ? [...room.entities, ...(home.media_player || [])] : [...this._rooms().flatMap((r) => r.entities), ...Object.values(home).flat()];
     const refs = watch.map((id) => this._hass.states[id]);
-    refs.push(this._floor, this._detail, this._keypad && this._keypad.code, this._fcVer, this._room, this._picker, this._mode, this._sel, this._groupsVer, this._vsHide, this._grp);
+    refs.push(this._floor, this._detail, this._keypad && this._keypad.code, this._fcVer, this._room, this._picker, this._mode, this._sel, this._groupsVer, this._vsHide, this._grp, this._lviewVer);
     if (this._refs && refs.length === this._refs.length && refs.every((r, i) => r === this._refs[i])) return;
     if (this._dragging) return;
     this._refs = refs;
@@ -971,10 +978,12 @@ class GlassHomeCard extends HTMLElement {
     const GROUPS = [["Lights", ["light"]], ["Switches", ["switch", "input_boolean"]], ["Climate", ["climate", "humidifier"]], ["Shades", ["cover"]], ["Fans", ["fan"]]];
     const name = (s) => s.attributes.friendly_name || "";
     const devs = this._controllable(room).sort((a, b) => name(a).localeCompare(name(b)));
-    const section = (title, body) => (body ? `<div class="section" data-key="sec-${title}">${title}</div>${body}` : "");
+    const grid = this._lightView() === "grid";
+    const seg = `<div class="seg" data-key="lviewseg"><button class="${grid ? "on" : ""}" data-lview="grid" aria-label="Grid"><ha-icon icon="mdi:view-grid"></ha-icon></button><button class="${grid ? "" : "on"}" data-lview="list" aria-label="List"><ha-icon icon="mdi:view-agenda"></ha-icon></button></div>`;
+    const section = (title, body) => (body ? `<div class="section sechead" data-key="sec-${title}"><span>${title}</span>${title === "Lights" ? seg : ""}</div>${body}` : "");
     const groups = GROUPS.map(([title, domains]) => {
       const rows = devs.filter((s) => domains.includes(domainOf(s.entity_id))).map((s) => this._device(s, room)).join("");
-      return section(title, title === "Lights" && rows ? `<div class="lgrid">${rows}</div>` : rows);
+      return section(title, title === "Lights" && rows ? `<div class="${grid ? "lgrid" : "llist"}" data-key="lbody">${rows}</div>` : rows);
     }).join("");
     const media = this._roomMedia(room);
     return `${header}
@@ -1001,7 +1010,7 @@ class GlassHomeCard extends HTMLElement {
 
     if (d === "light") {
       const sum = this._lightSummary([s]);
-      return this._dimCard({ icon, key: id, name: this._label(s, room), sub: on ? (sum.dimmable ? `${sum.pct}%` : "On") : "Off", sum, ids: id, cls: "tcard", nav: `data-pick="${id}"` });
+      return this._dimCard({ icon, key: id, name: this._label(s, room), sub: on ? (sum.dimmable ? `${sum.pct}%` : "On") : "Off", sum, ids: id, cls: this._lightView() === "grid" ? "tcard" : "", margin: this._lightView() === "grid" ? "" : "margin-bottom:10px;", nav: `data-pick="${id}"` });
     }
     if (d === "media_player") return this._mediaCard(s, this._label(s, room), false);
     if (d === "climate") {
@@ -1378,6 +1387,8 @@ class GlassHomeCard extends HTMLElement {
     const kp = t.closest("[data-kp]");
     if (kp) { this._keypress(kp.dataset.kp); return; }
     if (t.closest("[data-kpclose]") && !t.closest(".sheet")) { this._keypad = null; this._refs = null; this._render(); return; }
+    const lv = t.closest("[data-lview]");
+    if (lv) { localStorage.setItem("glass-home-lights-view", lv.dataset.lview); this._lviewVer = (this._lviewVer || 0) + 1; this._refs = null; this._render(); return; }
     const gj = t.closest("[data-gj]");
     if (gj) { this._groupToggle(gj); return; }
     const gr = t.closest("[data-grp]");
