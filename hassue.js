@@ -204,10 +204,13 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.14)); pointer-events:none; opacity:0; transition:opacity .6s; }
 .card.lit::before { opacity:1; }
 .card > * { position:relative; z-index:1; }
-.card.rhead { padding-top:16px; margin-top:4px; }
-.card.rhead .name { font-size:22px; font-weight:700; }
-.card.rhead .row { gap:10px; }
-.rb { width:36px; height:36px; border-radius:50%; border:0; background:rgba(0,0,0,.22); color:#fff; display:flex; align-items:center; justify-content:center; flex:none; cursor:pointer; --mdc-icon-size:22px; padding:0; transition:background .3s, scale .2s; text-shadow:none; }
+.card.rhead { margin:calc(-1 * max(16px, env(safe-area-inset-top))) -16px 16px; border-radius:0 0 30px 30px; padding:calc(max(16px, env(safe-area-inset-top)) + 34px) 22px 22px; }
+.card.rhead.nodim { padding-bottom:26px; }
+.card.rhead .name { font-size:28px; font-weight:700; }
+.card.rhead .sub { font-size:15px; }
+.card.rhead .row { gap:12px; margin-bottom:34px; }
+.card.rhead .dim { margin:0 -4px 6px; }
+.rb { width:40px; height:40px; border-radius:50%; border:0; background:rgba(0,0,0,.22); color:#fff; display:flex; align-items:center; justify-content:center; flex:none; cursor:pointer; --mdc-icon-size:22px; padding:0; transition:background .3s, scale .2s; text-shadow:none; }
 .rb:active { scale:.92; }
 .card.nodim { padding-bottom:14px; }
 .dim { height:34px; margin:2px -4px 0; display:flex; align-items:center; touch-action:none; cursor:pointer; }
@@ -949,7 +952,7 @@ class GlassHomeCard extends HTMLElement {
     const lit = sum.on.length > 0;
     const chips = this._meta(room).map((m) => `<div class="chip glass ${m.alert ? "alert" : ""}" data-more="${esc(m.id)}"><ha-icon icon="${m.icon}"></ha-icon>${esc(m.text)}</div>`).join("");
     const header = lights.length
-      ? this._dimCard({ key: "rhead", cls: "rhead", name: room.name, sub: this._lightsSub(lights, sum), sum, ids, margin: "margin-bottom:12px;",
+      ? this._dimCard({ key: "rhead", cls: "rhead", name: room.name, sub: this._lightsSub(lights, sum), sum, ids,
         lead: '<button class="rb" data-back aria-label="Back"><ha-icon icon="mdi:chevron-left"></ha-icon></button>',
         extra: '<button class="rb" data-openpicker aria-label="Light colours"><ha-icon icon="mdi:palette"></ha-icon></button>' })
       : `<div class="head"><button class="back glass" data-back><ha-icon icon="mdi:chevron-left"></ha-icon></button><h1>${esc(room.name)}</h1></div>`;
