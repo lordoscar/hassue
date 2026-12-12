@@ -225,9 +225,9 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card.vdrag .switch { opacity:0; }
 .card.tcard .switch { transition:background .2s, opacity .25s; }
 .card.vdrag { transform:scale(1.03); }
-.card.tcard .row { display:grid; grid-template-columns:1fr auto; grid-template-areas:"ico ico" "gr gr" "sw sw"; grid-template-rows:auto 1fr auto; gap:8px 4px; align-items:start; flex:1; }
+.card.tcard .row { display:grid; grid-template-columns:1fr auto; grid-template-areas:"ico ico" "gr gr" "sw sw"; grid-template-rows:auto 1fr auto; gap:8px 4px; align-items:start; justify-items:center; text-align:center; flex:1; }
 .card.tcard .ico { grid-area:ico; }
-.card.tcard .switch { grid-area:sw; justify-self:start; align-self:end; width:40px; height:24px; border-radius:12px; }
+.card.tcard .switch { grid-area:sw; justify-self:center; align-self:end; width:40px; height:24px; border-radius:12px; }
 .card.tcard .switch::after { width:20px; height:20px; }
 .card.tcard .switch.on::after { transform:translateX(16px); }
 .card.tcard .grow { grid-area:gr; min-width:0; align-self:end; }
