@@ -292,9 +292,9 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .bar { top:8px; bottom:8px; width:6px; border-radius:3px; background:#fff; box-shadow:0 0 6px rgba(0,0,0,.35); left:calc(var(--p) * (100% - 18px) + 6px); }
 .card .switch { transition:opacity .25s ease, background .3s; }
 .card.dragging .switch { opacity:0; }
-.track { transition:background .25s; }
+.track { transition:background .25s, box-shadow .25s; }
 .track b { transition:left .5s cubic-bezier(.2,.8,.2,1), opacity .4s, width .3s cubic-bezier(.2,.8,.2,1), height .3s cubic-bezier(.2,.8,.2,1), margin .3s cubic-bezier(.2,.8,.2,1), border-radius .3s, transform .3s cubic-bezier(.2,.8,.2,1); }
-.card.dragging .track { background:transparent; }
+.card.dragging .track { background:transparent; box-shadow:none; }
 .card.dragging .track i { opacity:0; transition:opacity .2s; }
 .card.dragging .track b { opacity:1; width:6px; height:calc(var(--ch) - 16px); margin:calc(var(--ch) / -2 + 8px) 0 0 -3px; border-radius:3px; transform:translateY(var(--dy)); box-shadow:0 0 6px rgba(0,0,0,.35); transition:width .3s cubic-bezier(.2,.8,.2,1), height .3s cubic-bezier(.2,.8,.2,1), margin .3s cubic-bezier(.2,.8,.2,1), border-radius .3s, transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s; }
 .card.dragging { transform:none; }
