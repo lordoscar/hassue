@@ -101,6 +101,8 @@ const mk = () => ({
         if (data.color_temp_kelvin) { s.attributes.color_temp_kelvin = data.color_temp_kelvin; delete s.attributes.rgb_color; s.attributes.hs_color = null; } if (data.brightness_pct) s.attributes.brightness = data.brightness_pct * 2.55; if (!s.attributes.brightness) s.attributes.brightness = 255; }
       else if (domain === "lock") { s.state = service === "lock" ? "locked" : "unlocked"; s.last_changed = new Date().toISOString(); }
       else if (domain === "alarm_control_panel") { s.state = { alarm_disarm: "disarmed", alarm_arm_home: "armed_home", alarm_arm_away: "armed_away", alarm_arm_night: "armed_night" }[service] || s.state; s.last_changed = new Date().toISOString(); }
+      else if (domain === "media_player" && service === "join") { const g = [...new Set([...(s.attributes.group_members || [id]), ...data.group_members])]; for (const m of g) states[m] = { ...states[m], attributes: { ...states[m].attributes, group_members: g } }; continue; }
+      else if (domain === "media_player" && service === "unjoin") { const old = s.attributes.group_members || [id]; for (const m of old) states[m] = { ...states[m], attributes: { ...states[m].attributes, group_members: m === id ? [id] : old.filter((x) => x !== id) } }; continue; }
       else if (service === "turn_off") s.state = "off";
       else if (service === "toggle") s.state = s.state === "on" ? "off" : "on";
       else if (service === "set_temperature") s.attributes.temperature = data.temperature;

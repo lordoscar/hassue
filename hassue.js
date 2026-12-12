@@ -280,13 +280,15 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .chip.alert { background:rgba(255,159,10,.28); border-color:rgba(255,159,10,.5); }
 
 .menubtn { position:absolute; z-index:6; top:max(16px,env(safe-area-inset-top)); right:16px; width:38px; height:38px; border-radius:50%; border:0; color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; --mdc-icon-size:22px; padding:0; }
-.app.pk .menubtn { display:none; }
+.app:not(.home) .menubtn { opacity:0; visibility:hidden; pointer-events:none; }
+.menubtn { transition:opacity .25s, visibility 0s, scale .2s; }
+.app:not(.home) .menubtn { transition:opacity .25s, visibility 0s .25s; }
+.app:not(.home) .menu { display:none; }
 .menu { position:absolute; z-index:7; top:calc(max(16px,env(safe-area-inset-top)) + 46px); right:16px; min-width:210px; border-radius:16px; padding:6px; background:rgba(44,45,52,.98) !important; opacity:0; visibility:hidden; transform:translateY(-6px) scale(.96); transform-origin:top right; transition:opacity .22s, transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s .3s; }
 .menu.open { opacity:1; visibility:visible; transform:none; transition:opacity .22s, transform .3s cubic-bezier(.2,.8,.2,1); }
 .menu button { display:flex; align-items:center; gap:12px; width:100%; border:0; background:none; color:#fff; font:500 15px inherit; font-family:inherit; padding:12px; border-radius:11px; cursor:pointer; text-align:left; --mdc-icon-size:20px; transition:background .2s; }
 .menu button:active { background:rgba(255,255,255,.14); }
 .inner > h1 { padding-right:48px; }
-.head { padding-right:48px; }
 .head { display:flex; align-items:center; gap:10px; margin:6px 0 10px; }
 .back { width:38px; height:38px; border-radius:50%; border:0; color:#fff; font-size:22px; cursor:pointer; display:flex; align-items:center; justify-content:center; --mdc-icon-size:22px; flex:none; }
 .head h1 { margin:0; font-size:30px; }
@@ -299,6 +301,29 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .btn.big { background:#fff; color:#111; width:46px; height:46px; border-radius:50%; --mdc-icon-size:26px; }
 .media { display:flex; gap:14px; align-items:center; }
 .art { width:64px; height:64px; border-radius:12px; background:rgba(255,255,255,.12) center/cover; flex:none; display:flex; align-items:center; justify-content:center; --mdc-icon-size:30px; }
+.mcard { position:relative; overflow:hidden; }
+.mcard::before { content:""; position:absolute; inset:-30px; background:var(--art) center/cover; filter:blur(36px) saturate(1.5); opacity:0; transition:opacity .8s; pointer-events:none; }
+.mcard.hasart::before { opacity:.38; }
+.mcard > * { position:relative; }
+.mcard.unav { opacity:.55; }
+.mcard .vol { margin-top:10px; gap:8px; }
+.mcard .vol ha-icon { --mdc-icon-size:18px; opacity:.7; }
+.btn.dim0 { opacity:.6; }
+.gchip { display:inline-flex; align-items:center; gap:6px; margin-top:12px; border:0; border-radius:999px; padding:6px 12px 6px 9px; background:rgba(255,255,255,.12); color:#fff; font:600 13px inherit; font-family:inherit; cursor:pointer; --mdc-icon-size:16px; max-width:100%; transition:background .3s, scale .2s; }
+.gchip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gchip.on { background:rgba(10,132,255,.32); }
+.gchip:active { scale:.95; }
+.sheet.gs { max-height:80vh; overflow:auto; }
+.grow2 { display:flex; align-items:center; gap:12px; width:100%; border:0; border-radius:14px; padding:12px; margin-bottom:6px; background:rgba(255,255,255,.07); color:#fff; font:500 15px inherit; font-family:inherit; text-align:left; cursor:pointer; --mdc-icon-size:22px; transition:background .3s, scale .2s; }
+.grow2:active { scale:.97; }
+.grow2.on { background:rgba(10,132,255,.28); }
+.grow2 .gn { flex:none; }
+.grow2 .gs { flex:1; min-width:0; opacity:.6; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gcheck { margin-left:auto; width:24px; height:24px; border-radius:50%; border:2px solid rgba(255,255,255,.3); display:flex; align-items:center; justify-content:center; flex:none; --mdc-icon-size:16px; transition:background .3s, border-color .3s; }
+.gcheck ha-icon { opacity:0; scale:.5; transition:opacity .25s, scale .3s cubic-bezier(.2,.8,.2,1); }
+.grow2.on .gcheck { background:#0a84ff; border-color:#0a84ff; }
+.grow2.on .gcheck ha-icon { opacity:1; scale:1; }
+.kok.leave { margin-top:10px; background:rgba(255,255,255,.12); color:#fff; }
 .mctl { display:flex; justify-content:center; gap:18px; margin:12px 0 4px; align-items:center; }
 .target { font-size:22px; font-weight:600; min-width:64px; text-align:center; }
 
@@ -374,6 +399,14 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .empty { text-align:center; opacity:.6; padding:40px 0; }
 `;
 
+const MP = { PAUSE: 1, VOLUME_SET: 4, PREV: 16, NEXT: 32, TURN_ON: 128, TURN_OFF: 256, PLAY: 16384 };
+const mpFeat = (s, f) => ((s.attributes.supported_features || 0) & f) === f;
+const isTV = (s) => s.attributes.device_class === "tv";
+const isGroupable = (s) => Array.isArray(s.attributes.group_members);
+// A Sonos soundbar playing the TV's audio reports source "TV" (or an x-sonos-htastream stream).
+const tvAudio = (s) => s.state === "playing" && (s.attributes.source === "TV" || /^x-sonos-htastream/.test(s.attributes.media_content_id || ""));
+const MP_RANK = { playing: 4, paused: 3, on: 3, idle: 2, standby: 1, off: 1, unavailable: 0 };
+
 const KIOSK_ROOT = ":host{--header-height:0px !important} .header, ha-top-app-bar-fixed{display:none !important} #view, .container{min-height:100vh !important;padding-top:0 !important;margin-top:0 !important}";
 const KIOSK_MAIN = "ha-sidebar{display:none !important} :host, ha-drawer{--mdc-drawer-width:0px !important}";
 
@@ -402,7 +435,7 @@ class GlassHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener("pointerup", (e) => { this._dimEnd(e); this._bulbEnd(e); this._vsEnd(e); });
     this.shadowRoot.addEventListener("pointercancel", (e) => { this._dimEnd(e, true); this._bulbEnd(e, true); this._vsEnd(e); });
     window.addEventListener("pointerup", () => setTimeout(() => { this._dragging = false; }, 150));
-    window.addEventListener("popstate", (e) => { this._detail = e.state?.glassDetail || null; this._keypad = null; this._room = e.state?.glassRoom || null; this._picker = !!e.state?.glassPicker; this._refs = null; this._render(); });
+    window.addEventListener("popstate", (e) => { this._detail = e.state?.glassDetail || null; this._keypad = null; this._grp = null; this._room = e.state?.glassRoom || null; this._picker = !!e.state?.glassPicker; this._refs = null; this._render(); });
   }
 
   connectedCallback() { this._syncKiosk(); }
@@ -452,9 +485,9 @@ class GlassHomeCard extends HTMLElement {
     if (!this._hass || !this._model) return;
     const room = this._room && this._rooms().find((r) => r.id === this._room);
     const home = this._model.home || {};
-    const watch = room ? room.entities : [...this._rooms().flatMap((r) => r.entities), ...Object.values(home).flat()];
+    const watch = room ? [...room.entities, ...(home.media_player || [])] : [...this._rooms().flatMap((r) => r.entities), ...Object.values(home).flat()];
     const refs = watch.map((id) => this._hass.states[id]);
-    refs.push(this._floor, this._detail, this._keypad && this._keypad.code, this._fcVer, this._room, this._picker, this._mode, this._sel, this._groupsVer, this._vsHide);
+    refs.push(this._floor, this._detail, this._keypad && this._keypad.code, this._fcVer, this._room, this._picker, this._mode, this._sel, this._groupsVer, this._vsHide, this._grp);
     if (this._refs && refs.length === this._refs.length && refs.every((r, i) => r === this._refs[i])) return;
     if (this._dragging) return;
     this._refs = refs;
@@ -465,7 +498,10 @@ class GlassHomeCard extends HTMLElement {
       this._syncKiosk();
       inner = this.shadowRoot.querySelector(".inner");
     }
-    this.shadowRoot.querySelector(".app").classList.toggle("pk", !!(this._picker && room));
+    const app = this.shadowRoot.querySelector(".app");
+    app.classList.toggle("pk", !!(this._picker && room));
+    app.classList.toggle("home", !room && !this._detail);
+    if (!app.classList.contains("home")) this.shadowRoot.querySelector("[data-menupanel]").classList.remove("open");
     const html = this._picker && room ? this._pickerView(room) : room ? this._roomView(room) : this._detail ? this._detailView() : this._homeView();
     const tpl = document.createElement("template");
     tpl.innerHTML = html;
@@ -530,7 +566,7 @@ class GlassHomeCard extends HTMLElement {
       ${this._summary()}
       ${this._nowPlaying()}
       ${this._floorCards(floors)}
-      ${sections || '<div class="empty">No rooms with devices found.<br>Assign areas to floors and entities to areas.</div>'}`;
+      ${sections || '<div class="empty">No rooms with devices found.<br>Assign areas to floors and entities to areas.</div>'}${this._groupSheet()}`;
   }
 
   /* --- home summary tiles --- */
@@ -595,18 +631,88 @@ class GlassHomeCard extends HTMLElement {
     return this._sumOpen;
   }
 
+  // The same TV often shows up through two integrations; keep the most alive entity per name.
+  _dropDupTVs(list) {
+    const best = {};
+    for (const s of list) {
+      if (!isTV(s)) continue;
+      const k = s.attributes.friendly_name || s.entity_id;
+      const score = (MP_RANK[s.state] ?? 2) * 100 + Object.keys(s.attributes).length;
+      if (!best[k] || score > best[k].score) best[k] = { score, id: s.entity_id };
+    }
+    return list.filter((s) => !isTV(s) || best[s.attributes.friendly_name || s.entity_id].id === s.entity_id);
+  }
+
   _nowPlaying() {
-    const players = this._states(this._model.home?.media_player || []).filter((s) => s.state === "playing");
-    if (!players.length) return "";
-    return `<div class="section">Now playing</div><div class="list">${players.map((s) => {
-      const a = s.attributes, id = s.entity_id;
-      const sub = [a.media_artist, a.friendly_name].filter(Boolean).join(" · ");
-      return `<div class="dev glass" data-key="np${esc(id)}"><div class="media"><div class="art" style="${a.entity_picture ? `background-image:url('${esc(a.entity_picture)}')` : ""}">${a.entity_picture ? "" : '<ha-icon icon="mdi:music"></ha-icon>'}</div>
-        <div class="grow"><div class="name">${esc(a.media_title || "Playing")}</div><div class="sub">${esc(sub)}</div></div></div>
-        <div class="mctl"><button class="btn" data-act="mp_prev" data-id="${id}"><ha-icon icon="mdi:skip-previous"></ha-icon></button>
-          <button class="btn big" data-act="mp_pp" data-id="${id}"><ha-icon icon="mdi:pause"></ha-icon></button>
-          <button class="btn" data-act="mp_next" data-id="${id}"><ha-icon icon="mdi:skip-next"></ha-icon></button></div></div>`;
-    }).join("")}</div>`;
+    const list = this._dropDupTVs(this._states(this._model.home?.media_player || []));
+    const roomOf = {};
+    for (const r of this._rooms()) for (const e of r.entities) roomOf[e] = r;
+    const audioRooms = new Set(list.filter(tvAudio).map((s) => roomOf[s.entity_id]?.id));
+    const anyAudio = audioRooms.size > 0;
+    const seen = new Set();
+    const items = list.filter((s) => {
+      if (isTV(s)) {
+        if (s.state === "playing") return true;
+        const live = ["on", "paused", "idle"].includes(s.state);
+        const r = roomOf[s.entity_id];
+        return live && (r ? audioRooms.has(r.id) : anyAudio);
+      }
+      if (s.state !== "playing" || tvAudio(s)) return false;
+      const g = isGroupable(s) ? [...s.attributes.group_members].sort().join() : s.entity_id;
+      if (seen.has(g)) return false;
+      seen.add(g);
+      return true;
+    });
+    if (!items.length) return "";
+    return `<div class="section">Now playing</div><div class="list">${items.map((s) => this._mediaCard(s, roomOf[s.entity_id]?.name || "", true)).join("")}</div>`;
+  }
+
+  _mediaCard(s, label, np) {
+    const a = s.attributes, id = s.entity_id, st = s.state;
+    const tv = isTV(s), audio = tvAudio(s), unavailable = st === "unavailable";
+    const on = !["off", "standby", "unavailable"].includes(st);
+    const playing = st === "playing";
+    const names = (a.group_members || []).map((m) => this._hass.states[m]?.attributes.friendly_name || m);
+    const grouped = names.length > 1;
+    const title = audio ? "TV audio" : a.media_title || (tv ? (on ? a.app_name || a.source || "On" : "Off") : unavailable ? "Unavailable" : playing ? "Playing" : "Not playing");
+    const sub = audio ? ["Playing from the TV", np ? label : ""].filter(Boolean).join(" · ") : [a.media_artist || a.media_series_title, tv && a.media_title ? a.app_name || a.source : !tv && !audio ? a.source : "", np ? label : ""].filter(Boolean).join(" · ") || (np ? "" : label);
+    const art = a.entity_picture && !audio ? a.entity_picture : "";
+    const icon = audio ? "mdi:television-speaker" : tv ? "mdi:television" : "mdi:speaker";
+    const vol = Math.round((a.volume_level ?? 0) * 100);
+    const btn = (act, ic, cls = "") => `<button class="btn ${cls}" data-act="${act}" data-id="${id}"><ha-icon icon="mdi:${ic}"></ha-icon></button>`;
+    const ctl = [
+      mpFeat(s, MP.PREV) ? btn("mp_prev", "skip-previous") : "",
+      mpFeat(s, MP.PAUSE) || mpFeat(s, MP.PLAY) ? btn("mp_pp", playing ? "pause" : "play", "big") : "",
+      mpFeat(s, MP.NEXT) ? btn("mp_next", "skip-next") : "",
+      tv && (mpFeat(s, MP.TURN_OFF) || mpFeat(s, MP.TURN_ON)) ? btn(on ? "mp_off" : "mp_on", "power", on ? "" : "dim0") : "",
+    ].join("");
+    const showCtl = !unavailable && (tv ? on : true);
+    const chip = isGroupable(s) && !unavailable ? `<button class="gchip ${grouped ? "on" : ""}" data-grp="${id}"><ha-icon icon="mdi:${grouped ? "speaker-multiple" : "link-variant"}"></ha-icon><span>${grouped ? esc(names.join(" + ")) : "Group"}</span></button>` : "";
+    return `<div class="dev glass mcard ${art && playing ? "hasart" : ""} ${unavailable ? "unav" : ""}" data-key="${np ? "np" : "mp"}${esc(id)}" style="${art ? `--art:url('${esc(art)}')` : ""}"><div class="media"><div class="art" style="${art ? `background-image:url('${esc(art)}')` : ""}">${art ? "" : `<ha-icon icon="${icon}"></ha-icon>`}</div>
+      <div class="grow"><div class="name">${esc(title)}</div><div class="sub">${esc(sub)}</div></div></div>
+      ${chip}${showCtl && ctl ? `<div class="mctl">${ctl}</div>` : ""}
+      ${showCtl && a.volume_level != null ? `<div class="row vol"><ha-icon icon="mdi:volume-low"></ha-icon><input class="slider thin" type="range" min="0" max="100" value="${vol}" data-act="vol" data-id="${id}" style="--v:${vol}%;margin:0"><ha-icon icon="mdi:volume-high"></ha-icon></div>` : ""}</div>`;
+  }
+
+  _groupSheet() {
+    const id = this._grp, s = id && this._hass.states[id];
+    if (!s) return "";
+    const members = s.attributes.group_members || [id];
+    const others = this._states(this._model.home?.media_player || []).filter((x) => x.entity_id !== id && isGroupable(x) && x.state !== "unavailable");
+    const rows = others.map((x) => {
+      const inG = members.includes(x.entity_id);
+      return `<button class="grow2 ${inG ? "on" : ""}" data-key="g${esc(x.entity_id)}" data-gj="${esc(x.entity_id)}" data-in="${inG ? 1 : 0}"><ha-icon icon="mdi:speaker"></ha-icon><span class="gn">${esc(x.attributes.friendly_name || x.entity_id)}</span><span class="gs">${x.state === "playing" ? esc(x.attributes.media_title || "Playing") : ""}</span><i class="gcheck"><ha-icon icon="mdi:check"></ha-icon></i></button>`;
+    }).join("");
+    const leave = members.length > 1 ? `<button class="kok leave" data-gj="${esc(id)}" data-in="1" data-self="1">Leave group</button>` : "";
+    return `<div class="sheetbg" data-key="grpbg" data-grpclose><div class="sheet gs" data-key="grpsheet"><div class="sheett">Group ${esc(s.attributes.friendly_name || "")}</div><div class="sub" style="text-align:center;margin-bottom:12px">Tap speakers to add or remove them</div>${rows || '<div class="empty">No other speakers.</div>'}${leave}</div></div>`;
+  }
+
+  _groupToggle(el) {
+    const x = el.dataset.gj, s = this._hass.states[this._grp];
+    if (!s) return;
+    if (el.dataset.in === "1") this._call("media_player", "unjoin", { entity_id: x });
+    else this._call("media_player", "join", { entity_id: (s.attributes.group_members || [this._grp])[0], group_members: [x] });
+    if (el.dataset.self) { this._grp = null; this._refs = null; this._render(); }
   }
 
   _floorCards(floors) {
@@ -810,10 +916,10 @@ class GlassHomeCard extends HTMLElement {
     const chips = this._meta(room).map((m) => `<div class="chip glass ${m.alert ? "alert" : ""}" data-more="${esc(m.id)}"><ha-icon icon="${m.icon}"></ha-icon>${esc(m.text)}</div>`).join("");
     const master = lights.length > 1 ? this._dimCard({ icon: "mdi:lightbulb-group", key: "master", name: "All lights", sub: this._lightsSub(lights, sum), sum, ids, margin: "margin-bottom:16px;" }) : "";
     const order = CONTROL_DOMAINS;
-    const devs = this._controllable(room).sort((a, b) => order.indexOf(domainOf(a.entity_id)) - order.indexOf(domainOf(b.entity_id)) || (a.attributes.friendly_name || "").localeCompare(b.attributes.friendly_name || ""));
+    const devs = this._dropDupTVs(this._controllable(room)).sort((a, b) => order.indexOf(domainOf(a.entity_id)) - order.indexOf(domainOf(b.entity_id)) || (a.attributes.friendly_name || "").localeCompare(b.attributes.friendly_name || ""));
     const rows = devs.map((s) => this._device(s, room)).join("");
     return `<div class="head"><button class="back glass" data-back><ha-icon icon="mdi:chevron-left"></ha-icon></button><h1>${esc(room.name)}</h1>${lights.length ? `<button class="back glass hbtn" data-openpicker><ha-icon icon="mdi:palette"></ha-icon></button>` : ""}</div>
-      ${chips ? `<div class="chips">${chips}</div>` : ""}${master}${rows || '<div class="empty">No controllable devices in this room.</div>'}`;
+      ${chips ? `<div class="chips">${chips}</div>` : ""}${master}${rows || '<div class="empty">No controllable devices in this room.</div>'}${this._groupSheet()}`;
   }
 
   _label(s, room) {
@@ -838,20 +944,7 @@ class GlassHomeCard extends HTMLElement {
       const sum = this._lightSummary([s]);
       return this._dimCard({ icon, key: id, name: this._label(s, room), sub: on ? (sum.dimmable ? `${sum.pct}%` : "On") : "Off", sum, ids: id, margin: "margin-bottom:10px;", nav: `data-pick="${id}"` });
     }
-    if (d === "media_player") {
-      const active = !["off", "idle", "standby", "unavailable"].includes(s.state);
-      const playing = s.state === "playing";
-      const title = a.media_title || (active ? s.state : "Off");
-      const sub = [a.media_artist, a.source].filter(Boolean).join(" · ");
-      const vol = Math.round((a.volume_level ?? 0) * 100);
-      return `<div class="dev glass"><div class="media"><div class="art" style="${a.entity_picture ? `background-image:url('${esc(a.entity_picture)}')` : ""}">${a.entity_picture ? "" : `<ha-icon icon="${icon}"></ha-icon>`}</div>
-        <div class="grow"><div class="name">${esc(title)}</div><div class="sub">${esc(sub || this._label(s, room))}</div></div>
-        <button class="switch ${active ? "on" : ""}" data-act="${active ? "mp_off" : "mp_on"}" data-id="${id}"></button></div>
-        ${active ? `<div class="mctl"><button class="btn" data-act="mp_prev" data-id="${id}"><ha-icon icon="mdi:skip-previous"></ha-icon></button>
-          <button class="btn big" data-act="mp_pp" data-id="${id}"><ha-icon icon="mdi:${playing ? "pause" : "play"}"></ha-icon></button>
-          <button class="btn" data-act="mp_next" data-id="${id}"><ha-icon icon="mdi:skip-next"></ha-icon></button></div>
-          ${a.volume_level != null ? `<div class="row" style="margin-top:8px"><ha-icon icon="mdi:volume-low" style="--mdc-icon-size:18px;opacity:.7"></ha-icon><input class="slider thin" type="range" min="0" max="100" value="${vol}" data-act="vol" data-id="${id}" style="margin:0"><ha-icon icon="mdi:volume-high" style="--mdc-icon-size:18px;opacity:.7"></ha-icon></div>` : ""}` : ""}</div>`;
-    }
+    if (d === "media_player") return this._mediaCard(s, this._label(s, room), false);
     if (d === "climate") {
       const step = a.target_temp_step || 0.5;
       const unit = this._hass.config?.unit_system?.temperature || "°C";
@@ -1050,10 +1143,16 @@ class GlassHomeCard extends HTMLElement {
     this._render();
   }
 
-  _throttle(fn, ms = 140) {
-    const now = Date.now();
-    if (now - (this._lastSend || 0) >= ms) { this._lastSend = now; fn(); }
+  // Leading + trailing throttle per key: the newest value is always sent, never faster than every `ms`.
+  _throttle(fn, ms = 200, key = "d") {
+    const t = ((this._tt ||= {})[key] ||= { last: 0, timer: 0 });
+    clearTimeout(t.timer);
+    const wait = t.last + ms - Date.now();
+    if (wait <= 0) { t.last = Date.now(); fn(); }
+    else t.timer = setTimeout(() => { t.last = Date.now(); fn(); }, wait);
   }
+  _cancelThrottle(key = "d") { clearTimeout(this._tt?.[key]?.timer); }
+
 
   _bulbStart(e, el) {
     const wheel = el.closest("[data-wheel]");
@@ -1098,7 +1197,7 @@ class GlassHomeCard extends HTMLElement {
     d.el.style.left = `${left}%`;
     d.el.style.top = `${top}%`;
     const cap = d.unit.members.filter((i) => this._supports(this._hass.states[i], d.mode));
-    this._throttle(() => this._call("light", "turn_on", { entity_id: cap, transition: 0.2, ...d.val }));
+    this._throttle(() => this._call("light", "turn_on", { entity_id: cap, transition: 0.25, ...d.val }), 200, "bulb");
   }
 
   _bulbEnd(e, cancel) {
@@ -1152,8 +1251,8 @@ class GlassHomeCard extends HTMLElement {
     const v = Math.max(1, Math.min(100, Math.round((1 - (e.clientY - d.rect.top) / d.rect.height) * 100)));
     d.el.querySelector("i").style.height = `${v}%`;
     d.v = v;
-    const send = () => this._call("light", "turn_on", { entity_id: d.ids, brightness_pct: v, transition: end ? 0.3 : 0.2 });
-    if (end) send(); else this._throttle(send);
+    const send = () => this._call("light", "turn_on", { entity_id: d.ids, brightness_pct: v, transition: end ? 0.3 : 0.25 });
+    if (end) { this._cancelThrottle("vs"); send(); } else this._throttle(send, 200, "vs");
   }
 
   _vsStart(e, el) {
@@ -1220,6 +1319,11 @@ class GlassHomeCard extends HTMLElement {
     const kp = t.closest("[data-kp]");
     if (kp) { this._keypress(kp.dataset.kp); return; }
     if (t.closest("[data-kpclose]") && !t.closest(".sheet")) { this._keypad = null; this._refs = null; this._render(); return; }
+    const gj = t.closest("[data-gj]");
+    if (gj) { this._groupToggle(gj); return; }
+    const gr = t.closest("[data-grp]");
+    if (gr) { this._grp = gr.dataset.grp; this._refs = null; this._render(); return; }
+    if (t.closest("[data-grpclose]") && !t.closest(".sheet")) { this._grp = null; this._refs = null; this._render(); return; }
     const dt = t.closest("[data-detail]");
     if (dt) { this._openDetail(dt.dataset.detail); return; }
     const fl = t.closest("[data-floor]");
@@ -1307,6 +1411,8 @@ class GlassHomeCard extends HTMLElement {
     d.dim.querySelector("b").style.left = `${v}%`;
     d.card.querySelector(".shade").style.left = `${d.tr.left - d.rect.left + (d.tr.width * v) / 100}px`;
     if (d.sub.textContent !== `${v}%` && !d.swapping) d.sub.textContent = `${v}%`;
+    // One service call for all lights so they change together; the throttle keeps zigbee traffic low.
+    this._throttle(() => this._call("light", "turn_on", { entity_id: d.ids, brightness_pct: v, transition: 0.25 }), 200, "dim");
   }
 
   _swap(el, text) {
@@ -1321,13 +1427,15 @@ class GlassHomeCard extends HTMLElement {
     d.card.classList.remove("dragging");
     d.card.querySelector(".shade").style.left = "";
     this._swap(d.sub, d.sub.dataset.sub);
-    if (!cancel && d.v != null) this._call("light", "turn_on", { entity_id: d.ids, brightness_pct: d.v });
-    setTimeout(() => { this._dragging = false; this._refs = null; this._render(); }, 300);
+    this._cancelThrottle("dim");
+    if (!cancel && d.v != null) this._call("light", "turn_on", { entity_id: d.ids, brightness_pct: d.v, transition: 0.3 });
+    setTimeout(() => { this._dragging = false; this._refs = null; this._render(); }, 800);
   }
 
   _input(e) {
     const t = e.target;
     if (t.classList?.contains("slider")) t.style.setProperty("--v", `${t.value}%`);
+    if (t.dataset?.act === "vol") this._throttle(() => this._call("media_player", "volume_set", { entity_id: t.dataset.id, volume_level: +t.value / 100 }), 150, "vol" + t.dataset.id);
   }
 
   _change(e) {
