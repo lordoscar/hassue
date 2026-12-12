@@ -213,13 +213,18 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .rb { width:40px; height:40px; border-radius:50%; border:0; background:rgba(0,0,0,.22); color:#fff; display:flex; align-items:center; justify-content:center; flex:none; cursor:pointer; --mdc-icon-size:22px; padding:0; transition:background .3s, scale .2s; text-shadow:none; }
 .rb:active { scale:.92; }
 .sechead { display:flex; align-items:center; justify-content:space-between; }
-.seg { display:flex; background:rgba(255,255,255,.08); border-radius:9px; padding:2px; letter-spacing:0; }
-.seg button { width:34px; height:26px; border:0; border-radius:7px; background:transparent; color:rgba(255,255,255,.5); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; --mdc-icon-size:18px; transition:background .3s, color .3s; }
-.seg button.on { background:rgba(255,255,255,.18); color:#fff; }
+.vtoggle { width:34px; height:28px; border:0; border-radius:9px; background:rgba(255,255,255,.1); color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; letter-spacing:0; --mdc-icon-size:18px; transition:background .3s, scale .2s; }
+.vtoggle:active { scale:.92; }
 .llist { display:block; }
 .lgrid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; }
-.card.tcard { padding:12px 12px 2px; }
-.card.tcard.nodim { padding-bottom:12px; }
+.card.tcard { padding:12px; min-height:104px; -webkit-touch-callout:none; }
+.vshade, .vbar { position:absolute !important; left:0; right:0; opacity:0; pointer-events:none; }
+.vshade { top:0; height:calc((1 - var(--vp, 1)) * 100%); background:rgba(25,20,30,.55); transition:opacity .25s; }
+.vbar { left:10px; right:10px; top:calc((1 - var(--vp, 1)) * 100%); height:6px; margin-top:-3px; border-radius:3px; background:#fff; box-shadow:0 0 6px rgba(0,0,0,.35); transition:opacity .25s; }
+.card.vdrag .vshade, .card.vdrag .vbar { opacity:1; }
+.card.vdrag .switch { opacity:0; }
+.card.tcard .switch { transition:background .2s, opacity .25s; }
+.card.vdrag { transform:scale(1.03); }
 .card.tcard .row { display:grid; grid-template-columns:1fr auto; grid-template-areas:"ico sw" "gr gr"; gap:10px 4px; align-items:center; }
 .card.tcard .ico { grid-area:ico; }
 .card.tcard .switch { grid-area:sw; width:40px; height:24px; border-radius:12px; }
@@ -228,7 +233,6 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card.tcard .grow { grid-area:gr; min-width:0; }
 .card.tcard .name { font-size:14px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .card.tcard .sub { font-size:12px; }
-.card.tcard .dim { margin:0 2px; }
 .card.nodim { padding-bottom:14px; }
 .dim { height:34px; margin:2px -4px 0; display:flex; align-items:center; touch-action:none; cursor:pointer; }
 .track { position:relative; width:100%; height:4px; border-radius:2px; background:rgba(0,0,0,.28); }
@@ -464,6 +468,7 @@ class GlassHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener("change", (e) => this._change(e));
     this.shadowRoot.addEventListener("pointerdown", (e) => {
       if (e.target.classList?.contains("slider")) this._dragging = true;
+      this._holdDown(e);
       const dim = e.target.closest?.("[data-dim]");
       if (dim) this._dimStart(e, dim);
       const bulb = e.target.closest?.("[data-unit]");
@@ -471,9 +476,11 @@ class GlassHomeCard extends HTMLElement {
       const vs = e.target.closest?.("[data-vs]");
       if (vs) this._vsStart(e, vs);
     });
-    this.shadowRoot.addEventListener("pointermove", (e) => { this._dimMove(e); this._bulbMove(e); this._vsMove(e); });
-    this.shadowRoot.addEventListener("pointerup", (e) => { this._dimEnd(e); this._bulbEnd(e); this._vsEnd(e); });
-    this.shadowRoot.addEventListener("pointercancel", (e) => { this._dimEnd(e, true); this._bulbEnd(e, true); this._vsEnd(e); });
+    this.shadowRoot.addEventListener("touchmove", (e) => { if (this._hold?.active) e.preventDefault(); }, { passive: false });
+    this.shadowRoot.addEventListener("contextmenu", (e) => { if (e.target.closest?.("[data-hold]")) e.preventDefault(); });
+    this.shadowRoot.addEventListener("pointermove", (e) => { this._holdMove(e); this._dimMove(e); this._bulbMove(e); this._vsMove(e); });
+    this.shadowRoot.addEventListener("pointerup", (e) => { this._holdEnd(e); this._dimEnd(e); this._bulbEnd(e); this._vsEnd(e); });
+    this.shadowRoot.addEventListener("pointercancel", (e) => { this._holdEnd(e, true); this._dimEnd(e, true); this._bulbEnd(e, true); this._vsEnd(e); });
     window.addEventListener("pointerup", () => setTimeout(() => { this._dragging = false; }, 150));
     window.addEventListener("popstate", (e) => { this._detail = e.state?.glassDetail || null; this._keypad = null; this._grp = null; this._room = e.state?.glassRoom || null; this._picker = !!e.state?.glassPicker; this._refs = null; this._render(); });
   }
@@ -569,14 +576,14 @@ class GlassHomeCard extends HTMLElement {
   _dimCard({ icon, name, sub, sum, ids, nav = "", margin = "", key = "", lead = "", extra = "", cls = "" }) {
     const lit = sum.on.length > 0;
     const p = sum.pct;
-    return `<div class="card glass ${cls} ${lit ? "lit" : ""} ${sum.dimmable ? "" : "nodim"}" data-key="${esc(key)}" style="${sum.gradient}--p:${p / 100};${margin}" ${nav}>
-      <div class="shade"></div><div class="bar"></div>
+    return `<div class="card glass ${cls} ${lit ? "lit" : ""} ${sum.dimmable ? "" : "nodim"}" data-key="${esc(key)}" style="${sum.gradient}--p:${p / 100};${margin}" ${nav} ${cls.includes("tcard") && sum.dimmable ? `data-hold data-ids="${ids}" data-pct="${p}"` : ""}>
+      <div class="shade"></div><div class="bar"></div>${cls.includes("tcard") ? '<div class="vshade"></div><div class="vbar"></div>' : ""}
       <div class="row">
         ${lead || `<div class="ico"><ha-icon icon="${esc(icon)}"></ha-icon></div>`}
         <div class="grow"><div class="name">${esc(name)}</div><div class="sub" data-sub="${esc(sub)}">${esc(sub)}</div></div>
         ${extra}<button class="switch ${lit ? "on" : ""}" data-act="lights" data-ids="${ids}" data-on="${lit ? 0 : 1}"></button>
       </div>
-      ${sum.dimmable ? `<div class="dim" data-dim data-ids="${ids}"><div class="track"><i style="width:${p}%"></i><b style="left:${p}%"></b></div></div>` : ""}
+      ${sum.dimmable && !cls.includes("tcard") ? `<div class="dim" data-dim data-ids="${ids}"><div class="track"><i style="width:${p}%"></i><b style="left:${p}%"></b></div></div>` : ""}
     </div>`;
   }
 
@@ -979,7 +986,7 @@ class GlassHomeCard extends HTMLElement {
     const name = (s) => s.attributes.friendly_name || "";
     const devs = this._controllable(room).sort((a, b) => name(a).localeCompare(name(b)));
     const grid = this._lightView() === "grid";
-    const seg = `<div class="seg" data-key="lviewseg"><button class="${grid ? "on" : ""}" data-lview="grid" aria-label="Grid"><ha-icon icon="mdi:view-grid"></ha-icon></button><button class="${grid ? "" : "on"}" data-lview="list" aria-label="List"><ha-icon icon="mdi:view-agenda"></ha-icon></button></div>`;
+    const seg = `<button class="vtoggle" data-key="lviewbtn" data-lview="${grid ? "list" : "grid"}" aria-label="Switch to ${grid ? "list" : "grid"} view"><ha-icon icon="mdi:${grid ? "view-agenda" : "view-grid"}"></ha-icon></button>`;
     const section = (title, body) => (body ? `<div class="section sechead" data-key="sec-${title}"><span>${title}</span>${title === "Lights" ? seg : ""}</div>${body}` : "");
     const groups = GROUPS.map(([title, domains]) => {
       const rows = devs.filter((s) => domains.includes(domainOf(s.entity_id))).map((s) => this._device(s, room)).join("");
@@ -1347,6 +1354,7 @@ class GlassHomeCard extends HTMLElement {
   _call(d, s, data) { this._hass.callService(d, s, data); }
 
   _click(e) {
+    if (this._swallow) return;
     const menu = this.shadowRoot.querySelector("[data-menupanel]");
     if (e.target.closest?.("[data-menu]")) { menu.classList.toggle("open"); return; }
     if (e.target.closest?.("[data-kiosk]")) { menu.classList.remove("open"); this._setKiosk(!this._kioskOn()); return; }
@@ -1490,6 +1498,63 @@ class GlassHomeCard extends HTMLElement {
     if (d.sub.textContent !== `${v}%` && !d.swapping) d.sub.textContent = `${v}%`;
     // One service call for all lights so they change together; the throttle keeps zigbee traffic low.
     this._throttle(() => this._call("light", "turn_on", { entity_id: d.ids, brightness_pct: v, transition: 0.25 }), 200, "dim");
+  }
+
+  // Press and hold a grid tile, then drag up/down to dim; movement is relative to the current brightness.
+  _holdDown(e) {
+    const card = e.target.closest?.("[data-hold]");
+    if (!card || e.target.closest(".switch")) return;
+    this._holdCancel();
+    this._hold = { card, x: e.clientX, y: e.clientY, id: e.pointerId, active: false, rect: card.getBoundingClientRect(), ids: card.dataset.ids.split(",").filter(Boolean), v0: +card.dataset.pct || 1 };
+    this._hold.timer = setTimeout(() => this._holdActivate(), 280);
+  }
+
+  _holdActivate() {
+    const h = this._hold;
+    if (!h) return;
+    h.active = true;
+    h.v = h.v0;
+    h.sub = h.card.querySelector(".sub");
+    this._dragging = true;
+    try { h.card.setPointerCapture(h.id); } catch (_) { /* pointer already gone */ }
+    navigator.vibrate?.(8);
+    h.card.style.setProperty("--vp", h.v / 100);
+    h.card.classList.add("vdrag");
+    this._swap(h.sub, `${h.v}%`);
+  }
+
+  _holdMove(e) {
+    const h = this._hold;
+    if (!h) return;
+    if (!h.active) {
+      if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > 8) this._holdCancel();
+      return;
+    }
+    const range = Math.max(h.rect.height * 1.5, 140);
+    h.v = Math.max(1, Math.min(100, Math.round(h.v0 + ((h.y - e.clientY) / range) * 100)));
+    h.card.style.setProperty("--vp", h.v / 100);
+    if (h.sub.textContent !== `${h.v}%` && !h.swapping) h.sub.textContent = `${h.v}%`;
+    this._throttle(() => this._call("light", "turn_on", { entity_id: h.ids, brightness_pct: h.v, transition: 0.25 }), 200, "hold" + h.ids[0]);
+  }
+
+  _holdCancel() {
+    if (this._hold) clearTimeout(this._hold.timer);
+    if (this._hold && !this._hold.active) this._hold = null;
+  }
+
+  _holdEnd(e, cancel) {
+    const h = this._hold;
+    if (!h) return;
+    clearTimeout(h.timer);
+    this._hold = null;
+    if (!h.active) return;
+    h.card.classList.remove("vdrag");
+    this._swap(h.sub, h.card.querySelector(".sub").dataset.sub);
+    this._cancelThrottle("hold" + h.ids[0]);
+    if (!cancel) this._call("light", "turn_on", { entity_id: h.ids, brightness_pct: h.v, transition: 0.3 });
+    this._swallow = true;
+    setTimeout(() => { this._swallow = false; }, 400);
+    setTimeout(() => { this._dragging = false; this._refs = null; this._render(); }, 800);
   }
 
   _swap(el, text) {
