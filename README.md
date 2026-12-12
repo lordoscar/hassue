@@ -27,6 +27,8 @@ Tip: hide the HA header/sidebar per dashboard with the "Kiosk mode" HACS add-on,
 - Rooms with devices only. Entity area = entity area, else its device's area.
 - Room card: light colours become the gradient; switch turns all room lights on/off; slider dims.
 - Room view: sensors as chips (temp, humidity, motion, open doors/windows), then lights, switches, media players, climate, covers, fans, locks. Tap an icon or chip for the HA more-info dialog.
+- Native feel: bottom tab bar (Home / Lights / Media / Energy), slide transitions, left-edge swipe to go back, collapsing large title, press feedback, no rubber-band or text selection, sheet exit animations, loading skeleton.
+- Follows the HA light/dark theme setting. Reopening within 30 minutes returns to the same room/tab and scroll position.
 
 ## Use your real HA data in the preview
 1. Open your HA in a browser, press F12 (console), paste `export-mock.js`. If the browser blocks pasting, type `allow pasting` first.
