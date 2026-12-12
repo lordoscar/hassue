@@ -307,10 +307,10 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .ecap { font-size:13px; opacity:.75; margin-bottom:10px; min-height:18px; }
 .ebars { display:flex; align-items:flex-end; gap:2px; height:130px; }
 .ebar { flex:1; height:100%; display:flex; flex-direction:column; align-items:center; cursor:pointer; min-width:0; }
-.eb { flex:1; width:100%; display:flex; align-items:flex-end; min-height:0; }
-.eb i { display:block; width:100%; border-radius:3px 3px 1px 1px; background:linear-gradient(180deg,#ffb86c,#ff7a45); opacity:.7; transition:height .5s cubic-bezier(.2,.8,.2,1), opacity .2s; }
+.eb { flex:1; width:100%; position:relative; min-height:0; }
+.eb i { display:block; position:absolute; left:0; right:0; bottom:0; border-radius:3px 3px 1px 1px; background:linear-gradient(180deg,#ffb86c,#ff7a45); opacity:.7; transition:height .5s cubic-bezier(.2,.8,.2,1), opacity .2s; }
 .ebar.today i { opacity:1; } .ebar.sel i { opacity:1; box-shadow:0 0 0 1.5px #fff; }
-.ebar.empty { cursor:default; } .ebar.empty .eb i { background:rgba(255,255,255,.1); height:3px !important; border-radius:2px; opacity:1; }
+.ebar.nodata { cursor:default; } .ebar.nodata .eb i { background:rgba(255,255,255,.1); height:3px !important; border-radius:2px; opacity:1; }
 .ebar span { height:14px; font-size:9px; opacity:.55; margin-top:4px; white-space:nowrap; }
 .whero { display:flex; align-items:center; gap:18px; --mdc-icon-size:64px; padding:18px; }
 .wt { font-size:46px; font-weight:700; line-height:1; }
@@ -1070,7 +1070,7 @@ class GlassHomeCard extends HTMLElement {
     const month = now.toLocaleDateString(undefined, { month: "long" });
     const bars = Array.from({ length: dim }, (_, i) => {
       const d = byDay.get(i + 1);
-      return `<div class="ebar ${d ? "" : "empty"} ${i + 1 === dom ? "today" : ""} ${sel && sel.d === i + 1 ? "sel" : ""}" ${d ? `data-eday="${i + 1}"` : ""}><div class="eb"><i style="height:${d ? Math.max(3, (d.kwh / max) * 100) : 0}%"></i></div><span>${(i + 1) % 5 === 0 || i === 0 ? i + 1 : ""}</span></div>`;
+      return `<div class="ebar ${d ? "" : "nodata"} ${i + 1 === dom ? "today" : ""} ${sel && sel.d === i + 1 ? "sel" : ""}" ${d ? `data-eday="${i + 1}"` : ""}><div class="eb"><i style="height:${d ? Math.max(3, (d.kwh / max) * 100) : 0}%"></i></div><span>${(i + 1) % 5 === 0 || i === 0 ? i + 1 : ""}</span></div>`;
     }).join("");
     const mKwh = n.mKwh ?? days.reduce((a, d) => a + d.kwh, 0), mCost = n.mCost ?? days.reduce((a, d) => a + d.cost, 0);
     const caption = sel ? `${new Date(now.getFullYear(), now.getMonth(), sel.d).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })} · ${fmtN(sel.kwh, 1)} kWh · ${fmtN(sel.cost, 0)} ${n.cur}` : `Tap a day for details`;
