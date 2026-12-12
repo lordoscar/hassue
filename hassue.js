@@ -152,7 +152,7 @@ function defineProps() {
   if (propsDefined) return;
   propsDefined = true;
   const st = document.createElement("style");
-  st.textContent = [1, 2, 3, 4].map((i) => `@property --c${i} { syntax:"<color>"; inherits:false; initial-value:rgb(52,54,62); }`).join("\n") + '\n@property --ov { syntax:"<number>"; inherits:false; initial-value:.55; }';
+  st.textContent = [1, 2, 3, 4].map((i) => `@property --c${i} { syntax:"<color>"; inherits:false; initial-value:rgb(52,54,62); }`).join("\n") + '\n@property --dk { syntax:"<number>"; inherits:false; initial-value:0; }\n@property --ov { syntax:"<number>"; inherits:false; initial-value:.55; }';
   document.head.append(st);
 }
 
@@ -233,6 +233,9 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card.tcard .grow { grid-area:gr; min-width:0; align-self:end; }
 .card.tcard .name { font-size:14px; line-height:1.2; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; word-break:break-word; }
 .card.tcard .sub { font-size:12px; }
+.card.tcard:not(.vdrag) .sub { visibility:hidden; }
+.card.tcard.glass { background:linear-gradient(rgba(25,20,30,var(--dk)), rgba(25,20,30,var(--dk))), linear-gradient(100deg in oklab, var(--c1), var(--c2), var(--c3), var(--c4)); transition:--dk .5s ease, --c1 .8s ease, --c2 .8s ease, --c3 .8s ease, --c4 .8s ease, transform .15s; }
+.card.tcard.lit { --dk:calc((1 - var(--p)) * .6); }
 .card.nodim { padding-bottom:14px; }
 .dim { height:34px; margin:2px -4px 0; display:flex; align-items:center; touch-action:none; cursor:pointer; }
 .track { position:relative; width:100%; height:4px; border-radius:2px; background:rgba(0,0,0,.28); }
