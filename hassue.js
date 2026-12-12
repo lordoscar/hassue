@@ -15,6 +15,7 @@ const DEFAULT_ICONS = {
 const WARM = [255, 184, 108];
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const thumbPos = (p) => `calc(11px + ${p / 100} * (100% - 22px))`;
 const fmtN = (v, d = 0) => (isNaN(v) ? "–" : Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
 const domainOf = (id) => id.split(".")[0];
 
@@ -201,7 +202,8 @@ const STYLE = `
 .app { position:relative; min-height:100vh; min-height:100dvh; padding:max(16px,env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,#26272d,#15161a 60%); overflow:hidden; }
 .inner { position:relative; z-index:1; max-width:720px; margin:0 auto; }
 h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
-.glass { background:rgba(255,255,255,.09); backdrop-filter:blur(24px) saturate(160%); -webkit-backdrop-filter:blur(24px) saturate(160%); border:1px solid rgba(255,255,255,.07); box-shadow:0 4px 14px rgba(0,0,0,.25); }
+.glass { background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.07); box-shadow:0 1px 2px rgba(0,0,0,.2), 0 6px 16px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.1); }
+.menu.glass, .sheet.glass { backdrop-filter:blur(24px) saturate(160%); -webkit-backdrop-filter:blur(24px) saturate(160%); }
 .tabs { display:flex; gap:6px; padding:4px; border-radius:14px; margin-bottom:18px; overflow-x:auto; scrollbar-width:none; }
 .tabs button { flex:1 0 auto; border:0; background:transparent; color:rgba(255,255,255,.65); font:600 14px inherit; font-family:inherit; padding:8px 14px; border-radius:11px; cursor:pointer; white-space:nowrap; }
 .tabs button.on { background:rgba(255,255,255,.2); color:#fff; box-shadow:0 2px 8px rgba(0,0,0,.25); }
@@ -234,10 +236,10 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 
 .card { position:relative; border-radius:14px; padding:14px 16px 6px; overflow:hidden; cursor:pointer; transition:transform .15s; user-select:none; -webkit-user-select:none; }
 .card:active { transform:scale(.99); }
-.card.glass { background:linear-gradient(100deg, var(--c1), var(--c2), var(--c3), var(--c4)); background:linear-gradient(100deg in oklab, var(--c1), var(--c2), var(--c3), var(--c4)); border:0; box-shadow:0 4px 14px rgba(0,0,0,.25);
+.card.glass { background:linear-gradient(100deg, var(--c1), var(--c2), var(--c3), var(--c4)); background:linear-gradient(100deg in oklab, var(--c1), var(--c2), var(--c3), var(--c4)); border:0; box-shadow:0 1px 2px rgba(0,0,0,.25), 0 6px 14px rgba(0,0,0,.28), 0 16px 32px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.32), inset 0 -3px 6px rgba(0,0,0,.16);
   transition:--c1 .8s ease, --c2 .8s ease, --c3 .8s ease, --c4 .8s ease, transform .15s; }
 .card.glass.dragging { transition:none; }
-.card.lit { text-shadow:0 1px 3px rgba(0,0,0,.22); box-shadow:0 4px 14px rgba(0,0,0,.3); }
+.card.lit { text-shadow:0 1px 3px rgba(0,0,0,.22); }
 .card::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.14)); pointer-events:none; opacity:0; transition:opacity .6s; }
 .card.lit::before { opacity:1; }
 .card > * { position:relative; z-index:1; }
@@ -275,9 +277,9 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card.tcard.lit { --dk:calc((1 - var(--p)) * .6); }
 .card.nodim { padding-bottom:14px; }
 .dim { height:34px; margin:2px -4px 0; display:flex; align-items:center; touch-action:none; cursor:pointer; }
-.track { position:relative; width:100%; height:4px; border-radius:2px; background:rgba(0,0,0,.28); }
-.track i { transition:width .5s cubic-bezier(.2,.8,.2,1), opacity .4s; position:absolute; left:0; top:0; bottom:0; border-radius:2px; background:rgba(255,255,255,.5); }
-.track b { transition:left .5s cubic-bezier(.2,.8,.2,1), opacity .4s; position:absolute; top:50%; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; background:#fff; box-shadow:0 1px 5px rgba(0,0,0,.4); }
+.track { position:relative; width:100%; height:6px; border-radius:3px; background:rgba(0,0,0,.28); box-shadow:inset 0 2px 3px rgba(0,0,0,.4), 0 1px 0 rgba(255,255,255,.22); }
+.track i { transition:width .5s cubic-bezier(.2,.8,.2,1), opacity .4s; position:absolute; left:0; top:0; bottom:0; border-radius:3px; background:rgba(255,255,255,.5); }
+.track b { transition:left .5s cubic-bezier(.2,.8,.2,1), opacity .4s; position:absolute; top:50%; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; background:#fff; box-shadow:0 1px 1px rgba(0,0,0,.2), 0 3px 8px rgba(0,0,0,.4), inset 0 -2px 3px rgba(0,0,0,.1); }
 .card:not(.lit) .track { background:rgba(255,255,255,.14); }
 .card:not(.lit) .track b, .card:not(.lit) .track i { opacity:0; }
 .shade, .bar { position:absolute !important; pointer-events:none; opacity:0; transition:opacity .25s ease; }
@@ -312,7 +314,7 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .switch.on::after { transform:translateX(18px); }
 
 .slider { -webkit-appearance:none; appearance:none; width:100%; height:26px; border-radius:13px; margin:0; outline:none; display:block; cursor:pointer;
-  background:linear-gradient(90deg,rgba(255,255,255,.88) var(--v,0%),rgba(255,255,255,.2) var(--v,0%)); }
+  background:linear-gradient(90deg,rgba(255,255,255,.88) var(--v,0%),rgba(255,255,255,.2) var(--v,0%)); box-shadow:inset 0 2px 4px rgba(0,0,0,.35), 0 1px 0 rgba(255,255,255,.12); }
 .slider::-webkit-slider-thumb { -webkit-appearance:none; width:4px; height:16px; margin-right:6px; border-radius:2px; background:rgba(0,0,0,.4); }
 .slider::-moz-range-thumb { width:4px; height:16px; border:0; border-radius:2px; background:rgba(0,0,0,.4); }
 .slider.thin { height:20px; border-radius:10px; }
@@ -449,7 +451,7 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .bulb.dot.drag .pin { transform:scale(1.4); }
 .bulb.dis { opacity:.42; filter:saturate(.25); }
 .bulb.dis.sel { opacity:.7; }
-.vs { position:relative; flex:none; width:52px; height:min(300px,60vw); border-radius:26px; background:rgba(255,255,255,.14); overflow:hidden; touch-action:none; cursor:pointer; transition:opacity .3s, width .3s; }
+.vs { position:relative; flex:none; width:52px; height:min(300px,60vw); border-radius:26px; background:rgba(255,255,255,.14); box-shadow:inset 0 2px 6px rgba(0,0,0,.4), 0 1px 0 rgba(255,255,255,.1); overflow:hidden; touch-action:none; cursor:pointer; transition:opacity .3s, width .3s; }
 .vs.hide { opacity:0; width:0; pointer-events:none; margin-left:-12px; }
 .vs i { position:absolute; left:0; right:0; bottom:0; background:rgba(255,255,255,.92); transition:height .45s cubic-bezier(.2,.8,.2,1); }
 .vs.drag i { transition:none; }
@@ -692,7 +694,7 @@ class GlassHomeCard extends HTMLElement {
         <div class="grow"><div class="name">${esc(name)}</div><div class="sub" data-sub="${esc(sub)}">${esc(sub)}</div></div>
         ${extra}<button class="switch ${lit ? "on" : ""}" data-act="lights" data-ids="${ids}" data-on="${lit ? 0 : 1}"></button>
       </div>
-      ${sum.dimmable && !cls.includes("tcard") ? `<div class="dim" data-dim data-ids="${ids}"><div class="track"><i style="width:${p}%"></i><b style="left:${p}%"></b></div></div>` : ""}
+      ${sum.dimmable && !cls.includes("tcard") ? `<div class="dim" data-dim data-ids="${ids}"><div class="track"><i style="width:${thumbPos(p)}"></i><b style="left:${thumbPos(p)}"></b></div></div>` : ""}
     </div>`;
   }
 
@@ -1702,7 +1704,7 @@ class GlassHomeCard extends HTMLElement {
     this._drag.tr = tr;
     card.classList.add("dragging");
     this._drag.swapping = true;
-    this._swap(this._drag.sub, `${Math.max(1, Math.min(100, Math.round(((e.clientX - this._drag.rect.left - 9) / (this._drag.rect.width - 18)) * 100)))}%`);
+    this._swap(this._drag.sub, `${Math.max(1, Math.min(100, Math.round(((e.clientX - this._drag.tr.left - 11) / (this._drag.tr.width - 22)) * 100)))}%`);
     setTimeout(() => { if (this._drag) this._drag.swapping = false; }, 160);
     this._dimMove(e);
   }
@@ -1710,12 +1712,12 @@ class GlassHomeCard extends HTMLElement {
   _dimMove(e) {
     const d = this._drag;
     if (!d) return;
-    const v = Math.max(1, Math.min(100, Math.round(((e.clientX - d.rect.left - 9) / (d.rect.width - 18)) * 100)));
+    const v = Math.max(1, Math.min(100, Math.round(((e.clientX - d.tr.left - 11) / (d.tr.width - 22)) * 100)));
     d.v = v;
     d.card.style.setProperty("--p", v / 100);
-    d.dim.querySelector("i").style.width = `${v}%`;
-    d.dim.querySelector("b").style.left = `${v}%`;
-    d.card.querySelector(".shade").style.left = `${d.tr.left - d.rect.left + (d.tr.width * v) / 100}px`;
+    d.dim.querySelector("i").style.width = thumbPos(v);
+    d.dim.querySelector("b").style.left = thumbPos(v);
+    d.card.querySelector(".shade").style.left = `${d.tr.left - d.rect.left + 11 + ((d.tr.width - 22) * v) / 100}px`;
     if (d.sub.textContent !== `${v}%` && !d.swapping) d.sub.textContent = `${v}%`;
     // One service call for all lights so they change together; the throttle keeps zigbee traffic low.
     this._throttle(() => this._call("light", "turn_on", { entity_id: d.ids, brightness_pct: v, transition: 0.25 }), 200, "dim");
