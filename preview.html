@@ -1,0 +1,118 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Glass Home preview</title>
+<style>body{margin:0;background:#000}</style>
+<script type="module">
+import { buildModel } from "./hassue.js";
+
+// @font-face only works at document level, not inside shadow roots.
+document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7/css/materialdesignicons.min.css">');
+
+// Stub ha-icon with the MDI webfont (real HA provides its own).
+customElements.define("ha-icon", class extends HTMLElement {
+  static get observedAttributes() { return ["icon"]; }
+  connectedCallback() { if (!this.shadowRoot) this.attachShadow({ mode: "open" }); this.attributeChangedCallback(); }
+  attributeChangedCallback() {
+    if (!this.shadowRoot) return;
+    const n = (this.getAttribute("icon") || "").replace("mdi:", "");
+    this.shadowRoot.innerHTML = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7/css/materialdesignicons.min.css"><i class="mdi mdi-${n}" style="font-size:var(--mdc-icon-size,24px);line-height:1;display:block"></i>`;
+  }
+});
+
+const L = (id, name, on, extra = {}) => ({ entity_id: id, state: on ? "on" : "off", attributes: { friendly_name: name, supported_color_modes: ["xy"], ...(on ? { brightness: 200 } : {}), ...extra } });
+const S = (id, state, attributes = {}) => ({ entity_id: id, state, attributes });
+const list = [
+  L("light.living_1", "Living room ceiling", true, { rgb_color: [255, 80, 160], brightness: 230 }),
+  L("light.living_2", "Living room lamp", true, { rgb_color: [140, 60, 255], brightness: 120 }),
+  S("media_player.living_sonos", "playing", { friendly_name: "Living room Sonos", media_title: "Everything In Its Right Place", media_artist: "Radiohead", volume_level: 0.35 }),
+  S("sensor.living_temp", "21.4", { device_class: "temperature", unit_of_measurement: "°C" }),
+  S("sensor.living_hum", "44", { device_class: "humidity", unit_of_measurement: "%" }),
+  S("binary_sensor.living_motion", "on", { device_class: "motion" }),
+  S("cover.living_blind", "open", { friendly_name: "Living room blind", current_position: 70 }),
+  L("light.kitchen_1", "Kitchen light", true, { rgb_color: [255, 120, 60] }),
+  S("switch.kitchen_coffee", "off", { friendly_name: "Kitchen coffee machine" }),
+  S("climate.bed", "heat", { friendly_name: "Bedroom thermostat", temperature: 20, current_temperature: 19.5, hvac_action: "heating" }),
+  L("light.bed_1", "Bedroom light", true, { color_temp_kelvin: 2700, brightness: 90 }),
+  S("binary_sensor.bed_window", "on", { device_class: "window" }),
+  L("light.garden", "Garden spots", false),
+  S("switch.garden_pump", "on", { friendly_name: "Garden pump" }),
+  L("light.office", "Office light", true, { color_temp_kelvin: 5500 }),
+  S("lock.front", "locked", { friendly_name: "Front door lock" }),
+];
+let states = Object.fromEntries(list.map((s) => [s.entity_id, s]));
+
+let reg = {
+  floors: [
+    { floor_id: "outdoor", name: "Outdoor", level: -1 },
+    { floor_id: "f1", name: "1st floor", level: 0 },
+    { floor_id: "f2", name: "2nd floor", level: 1 },
+  ],
+  areas: [
+    { area_id: "garden", name: "Garden", floor_id: "outdoor", icon: "mdi:flower" },
+    { area_id: "living", name: "Living room", floor_id: "f1", icon: "mdi:sofa" },
+    { area_id: "kitchen", name: "Kitchen", floor_id: "f1", icon: "mdi:silverware-fork-knife" },
+    { area_id: "hall", name: "Hallway", floor_id: "f1", icon: "mdi:door" },
+    { area_id: "bed", name: "Bedroom", floor_id: "f2", icon: "mdi:bed" },
+    { area_id: "office", name: "Office", floor_id: "f2", icon: "mdi:desk" },
+  ],
+  devices: [],
+  entities: Object.keys(states).map((id) => {
+    const area = { living: "living", kitchen: "kitchen", bed: "bed", garden: "garden", office: "office", front: "hall" }[id.split(".")[1].split("_")[0]];
+    return { entity_id: id, area_id: area };
+  }),
+};
+
+// Real export from export-mock.js overrides the fake data above.
+try {
+  const r = await fetch("mock.json");
+  if (r.ok) {
+    const m = await r.json();
+    states = Object.fromEntries(m.states.map((x) => [x.entity_id, x]));
+    reg = m.registry;
+  }
+} catch {}
+
+const card = document.createElement("glass-home-card");
+const HOUR = 3600e3;
+for (const [id, s] of Object.entries(states)) if (!s.last_changed) states[id] = { ...s, last_changed: new Date(Date.now() - (id.startsWith("person") ? 5 * HOUR : 26 * HOUR)).toISOString() };
+const conds = ["sunny", "partlycloudy", "cloudy", "rainy", "snowy", "clear-night", "lightning"];
+const mk = () => ({
+  states: { ...states },
+  async callWS(msg) {
+    if (msg.type !== "call_service") return null;
+    const hourly = msg.service_data.type === "hourly", id = msg.target.entity_id;
+    const forecast = Array.from({ length: hourly ? 24 : 7 }, (_, i) => ({
+      datetime: new Date(Date.now() + i * (hourly ? HOUR : 24 * HOUR)).toISOString(),
+      condition: conds[(i * 3 + (hourly ? 1 : 0)) % conds.length],
+      temperature: Math.round(-1 + 5 * Math.sin(i / (hourly ? 4 : 1.5)) + (hourly ? 0 : 3)),
+      templow: hourly ? undefined : Math.round(-6 + 3 * Math.sin(i)),
+      precipitation_probability: hourly ? undefined : (i * 17) % 90,
+    }));
+    return { response: { [id]: { forecast } } };
+  },
+  config: { unit_system: { temperature: "°C" } },
+  callService(domain, service, data) {
+    const ids = [].concat(data.entity_id);
+    for (const id of ids) {
+      const s = { ...states[id], attributes: { ...states[id].attributes } };
+      if (service === "turn_on" && domain === "light") { s.state = "on";
+        if (data.hs_color) { s.attributes.hs_color = data.hs_color; const [h, sa] = data.hs_color, k = (n) => (n + h / 60) % 6, f = (n) => 1 - (sa / 100) * Math.max(0, Math.min(k(n), 4 - k(n), 1)); s.attributes.rgb_color = [f(5), f(3), f(1)].map((v) => Math.round(v * 255)); }
+        if (data.color_temp_kelvin) { s.attributes.color_temp_kelvin = data.color_temp_kelvin; delete s.attributes.rgb_color; s.attributes.hs_color = null; } if (data.brightness_pct) s.attributes.brightness = data.brightness_pct * 2.55; if (!s.attributes.brightness) s.attributes.brightness = 255; }
+      else if (domain === "lock") { s.state = service === "lock" ? "locked" : "unlocked"; s.last_changed = new Date().toISOString(); }
+      else if (domain === "alarm_control_panel") { s.state = { alarm_disarm: "disarmed", alarm_arm_home: "armed_home", alarm_arm_away: "armed_away", alarm_arm_night: "armed_night" }[service] || s.state; s.last_changed = new Date().toISOString(); }
+      else if (service === "turn_off") s.state = "off";
+      else if (service === "toggle") s.state = s.state === "on" ? "off" : "on";
+      else if (service === "set_temperature") s.attributes.temperature = data.temperature;
+      else if (service === "media_play_pause") s.state = s.state === "playing" ? "paused" : "playing";
+      states[id] = s;
+    }
+    card.hass = mk();
+  },
+});
+card.setConfig({ model: buildModel(reg) });
+card.hass = mk();
+card.addEventListener("hass-more-info", (e) => console.log("more-info", e.detail.entityId));
+document.body.append(card);
+window.card = card;
+</script>
