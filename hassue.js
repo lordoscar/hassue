@@ -549,7 +549,7 @@ class GlassHomeCard extends HTMLElement {
     const open = this._summaryOpen();
     const body = open
       ? `<div class="summary">${tiles.map((t) => `<div class="stile glass ${t.cls}" data-key="${t.key}" data-detail="${t.key}" style="${t.style}"><ha-icon icon="${t.icon}"></ha-icon><div class="sv">${esc(t.title)}</div><div class="sl">${esc(t.sub)}</div></div>`).join("")}</div>`
-      : `<div class="pills">${tiles.map((t) => `<div class="spill glass ${t.cls}" data-key="${t.key}" data-detail="${t.key}" style="${t.style}"><ha-icon icon="${t.icon}"></ha-icon><span>${esc(t.title)}</span></div>`).join("")}</div>`;
+      : `<div class="pills">${tiles.map((t) => t.key === "lights" ? `<div class="spill glass" data-key="${t.key}" data-detail="${t.key}"><ha-icon icon="${t.cls === "lit" ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"}"></ha-icon><span>${esc(t.title)}</span></div>` : `<div class="spill glass ${t.cls}" data-key="${t.key}" data-detail="${t.key}" style="${t.style}"><ha-icon icon="${t.icon}"></ha-icon><span>${esc(t.title)}</span></div>`).join("")}</div>`;
     return `<div class="sumwrap" data-key="sumwrap">${body}<button class="sumbtn" data-key="sumbtn" aria-label="${open ? "Collapse" : "Expand"} summary"><ha-icon icon="mdi:chevron-${open ? "up" : "down"}"></ha-icon></button></div>`;
   }
 
