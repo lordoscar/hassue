@@ -279,6 +279,14 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .chip { display:flex; align-items:center; gap:5px; padding:6px 11px; border-radius:999px; font-size:13px; font-weight:500; --mdc-icon-size:16px; }
 .chip.alert { background:rgba(255,159,10,.28); border-color:rgba(255,159,10,.5); }
 
+.menubtn { position:absolute; z-index:6; top:max(16px,env(safe-area-inset-top)); right:16px; width:38px; height:38px; border-radius:50%; border:0; color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; --mdc-icon-size:22px; padding:0; }
+.app.pk .menubtn { display:none; }
+.menu { position:absolute; z-index:7; top:calc(max(16px,env(safe-area-inset-top)) + 46px); right:16px; min-width:210px; border-radius:16px; padding:6px; background:rgba(44,45,52,.98) !important; opacity:0; visibility:hidden; transform:translateY(-6px) scale(.96); transform-origin:top right; transition:opacity .22s, transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s .3s; }
+.menu.open { opacity:1; visibility:visible; transform:none; transition:opacity .22s, transform .3s cubic-bezier(.2,.8,.2,1); }
+.menu button { display:flex; align-items:center; gap:12px; width:100%; border:0; background:none; color:#fff; font:500 15px inherit; font-family:inherit; padding:12px; border-radius:11px; cursor:pointer; text-align:left; --mdc-icon-size:20px; transition:background .2s; }
+.menu button:active { background:rgba(255,255,255,.14); }
+.inner > h1 { padding-right:48px; }
+.head { padding-right:48px; }
 .head { display:flex; align-items:center; gap:10px; margin:6px 0 10px; }
 .back { width:38px; height:38px; border-radius:50%; border:0; color:#fff; font-size:22px; cursor:pointer; display:flex; align-items:center; justify-content:center; --mdc-icon-size:22px; flex:none; }
 .head h1 { margin:0; font-size:30px; }
@@ -366,6 +374,9 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .empty { text-align:center; opacity:.6; padding:40px 0; }
 `;
 
+const KIOSK_ROOT = ":host{--header-height:0px !important} .header, ha-top-app-bar-fixed{display:none !important} #view, .container{min-height:100vh !important;padding-top:0 !important;margin-top:0 !important}";
+const KIOSK_MAIN = "ha-sidebar{display:none !important} :host, ha-drawer{--mdc-drawer-width:0px !important}";
+
 class GlassHomeCard extends HTMLElement {
   constructor() {
     super();
@@ -392,6 +403,31 @@ class GlassHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener("pointercancel", (e) => { this._dimEnd(e, true); this._bulbEnd(e, true); this._vsEnd(e); });
     window.addEventListener("pointerup", () => setTimeout(() => { this._dragging = false; }, 150));
     window.addEventListener("popstate", (e) => { this._detail = e.state?.glassDetail || null; this._keypad = null; this._room = e.state?.glassRoom || null; this._picker = !!e.state?.glassPicker; this._refs = null; this._render(); });
+  }
+
+  connectedCallback() { this._syncKiosk(); }
+  disconnectedCallback() { this._applyKiosk(false); }
+
+  _kioskOn() { return localStorage.getItem("glass-home-kiosk") !== "0" && !/[?&]edit=1/.test(location.search); }
+  _setKiosk(on) { localStorage.setItem("glass-home-kiosk", on ? "1" : "0"); this._syncKiosk(); }
+  _syncKiosk() {
+    const on = this._kioskOn();
+    this._applyKiosk(on);
+    const label = this.shadowRoot.querySelector("[data-kiosk] span");
+    if (label) label.textContent = on ? "Show Home Assistant" : "Hide Home Assistant";
+  }
+
+  // Hides HA's own header and sidebar by injecting styles into their shadow roots (best effort, same idea as kiosk-mode).
+  _applyKiosk(on) {
+    const roots = [];
+    for (let n = this, r; (r = n.getRootNode?.()) && r.host; n = r.host) if (r.host.localName === "hui-root") roots.push([r, KIOSK_ROOT]);
+    const main = document.querySelector("home-assistant")?.shadowRoot?.querySelector("home-assistant-main")?.shadowRoot;
+    if (main) roots.push([main, KIOSK_MAIN]);
+    for (const [root, css] of roots) {
+      let st = root.querySelector("#hassue-kiosk");
+      if (!on) { st?.remove(); continue; }
+      if (!st) { st = document.createElement("style"); st.id = "hassue-kiosk"; st.textContent = css; root.append(st); }
+    }
   }
 
   setConfig(config) {
@@ -425,7 +461,8 @@ class GlassHomeCard extends HTMLElement {
     const key = `${room ? room.id : this._detail ? "d:" + this._detail : "home"}|${this._picker ? "p" : ""}`;
     let inner = this.shadowRoot.querySelector(".inner");
     if (!inner) {
-      this.shadowRoot.innerHTML = `<style>${STYLE}</style><div class="app"><div class="inner"></div></div>`;
+      this.shadowRoot.innerHTML = `<style>${STYLE}</style><div class="app"><button class="menubtn glass" data-menu aria-label="Menu"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button><div class="menu glass" data-menupanel><button data-kiosk><ha-icon icon="mdi:home-assistant"></ha-icon><span></span></button><button data-reload><ha-icon icon="mdi:refresh"></ha-icon><span>Reload dashboard</span></button></div><div class="inner"></div></div>`;
+      this._syncKiosk();
       inner = this.shadowRoot.querySelector(".inner");
     }
     this.shadowRoot.querySelector(".app").classList.toggle("pk", !!(this._picker && room));
@@ -1143,6 +1180,11 @@ class GlassHomeCard extends HTMLElement {
   _call(d, s, data) { this._hass.callService(d, s, data); }
 
   _click(e) {
+    const menu = this.shadowRoot.querySelector("[data-menupanel]");
+    if (e.target.closest?.("[data-menu]")) { menu.classList.toggle("open"); return; }
+    if (e.target.closest?.("[data-kiosk]")) { menu.classList.remove("open"); this._setKiosk(!this._kioskOn()); return; }
+    if (e.target.closest?.("[data-reload]")) { location.reload(); return; }
+    menu?.classList.remove("open");
     const t = e.target;
     if (t.classList?.contains("slider") || t.closest("[data-dim]")) { e.stopPropagation(); return; }
     const more = t.closest("[data-more]");
