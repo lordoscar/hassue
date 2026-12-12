@@ -20,19 +20,48 @@ const domainOf = (id) => id.split(".")[0];
 
 /* ---------- model: floors -> areas -> entities, built from registries ---------- */
 
+// Washers and dryers (e.g. Samsung via SmartThings/localthings) expose ~40 entities each; group them by device into one appliance.
+function findAppliances(entities, devices) {
+  const devInfo = new Map(devices.map((d) => [d.id, d]));
+  const byDev = new Map();
+  for (const e of entities) {
+    if (e.disabled_by || !e.device_id) continue;
+    if (!byDev.has(e.device_id)) byDev.set(e.device_id, []);
+    byDev.get(e.device_id).push(e);
+  }
+  const out = [];
+  for (const [devId, list] of byDev) {
+    const ms = list.find((e) => e.entity_id.startsWith("sensor.") && e.entity_id.endsWith("_machine_state"));
+    if (!ms || !list.some((e) => /_progress_percent$|_completion_time$/.test(e.entity_id))) continue;
+    const slug = ms.entity_id.slice(ms.entity_id.indexOf(".") + 1, -"machine_state".length);
+    const ids = {};
+    for (const e of list) {
+      const n = e.entity_id.slice(e.entity_id.indexOf(".") + 1);
+      if (n.startsWith(slug)) ids[n.slice(slug.length)] = e.entity_id;
+    }
+    const dev = devInfo.get(devId) || {};
+    const kind = ids.dryer_type || ids.dry_level ? "dryer" : ids.spin_speed || ids.wash_temperature || ids.drum_clean_due_in ? "washer" : "appliance";
+    out.push({ key: devId, kind, name: dev.name_by_user || dev.name || null, area: ms.area_id || dev.area_id || null, ids });
+  }
+  return out;
+}
+
 export function buildModel({ floors, areas, devices, entities }) {
   const deviceArea = new Map(devices.map((d) => [d.id, d.area_id]));
   const byArea = new Map();
+  const appliances = findAppliances(entities, devices);
+  const applianceIds = new Set(appliances.flatMap((a) => Object.values(a.ids)));
   const home = { person: [], alarm_control_panel: [], weather: [], lock: [], media_player: [] };
   for (const e of entities) {
     if (e.disabled_by || e.hidden_by || e.entity_category) continue;
+    if (applianceIds.has(e.entity_id)) continue;
     home[e.entity_id.split(".")[0]]?.push(e.entity_id);
     const area = e.area_id || (e.device_id && deviceArea.get(e.device_id));
     if (!area) continue;
     if (!byArea.has(area)) byArea.set(area, []);
     byArea.get(area).push({ id: e.entity_id, name: e.name || e.original_name || null });
   }
-  const toRoom = (a) => ({ id: a.area_id, name: a.name, icon: a.icon || null, entities: (byArea.get(a.area_id) || []).map((e) => e.id) });
+  const toRoom = (a) => ({ id: a.area_id, name: a.name, icon: a.icon || null, entities: (byArea.get(a.area_id) || []).map((e) => e.id), appliances: appliances.filter((x) => x.area === a.area_id) });
   const known = new Set(floors.map((f) => f.floor_id));
   const result = floors
     .slice()
@@ -312,6 +341,8 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .ebar.today i { opacity:1; } .ebar.sel i { opacity:1; box-shadow:0 0 0 1.5px #fff; }
 .ebar.nodata { cursor:default; } .ebar.nodata .eb i { background:rgba(255,255,255,.1); height:3px !important; border-radius:2px; opacity:1; }
 .ebar span { height:14px; font-size:9px; opacity:.55; margin-top:4px; white-space:nowrap; }
+.apbar { height:5px; border-radius:3px; background:rgba(255,255,255,.14); margin-top:12px; overflow:hidden; } .apbar i { display:block; height:100%; border-radius:3px; background:linear-gradient(90deg,#64d2ff,#5e9bff); transition:width .6s; }
+.apon .ico { color:#64d2ff; } .sub.warn { color:#ffb340; }
 .whero { display:flex; align-items:center; gap:18px; --mdc-icon-size:64px; padding:18px; }
 .wt { font-size:46px; font-weight:700; line-height:1; }
 .wstats { border-radius:14px; display:grid; grid-template-columns:1fr 1fr; gap:14px 10px; padding:14px; margin-bottom:6px; }
@@ -612,7 +643,7 @@ class GlassHomeCard extends HTMLElement {
     if (!this._hass || !this._model) return;
     const room = this._room && this._rooms().find((r) => r.id === this._room);
     const home = this._model.home || {};
-    const watch = room ? [...room.entities, ...(home.media_player || [])] : [...this._rooms().flatMap((r) => r.entities), ...Object.values(home).flat(), ...Object.values(this._model.energy || {})];
+    const watch = room ? [...room.entities, ...(home.media_player || []), ...(room.appliances || []).flatMap((a) => Object.values(a.ids))] : [...this._rooms().flatMap((r) => r.entities), ...Object.values(home).flat(), ...Object.values(this._model.energy || {})];
     const refs = watch.map((id) => this._hass.states[id]);
     refs.push(this._floor, this._detail, this._keypad && this._keypad.code, this._fcVer, this._room, this._picker, this._mode, this._sel, this._groupsVer, this._vsHide, this._grp, this._lviewVer, this._enVer, this._eSel);
     if (this._refs && refs.length === this._refs.length && refs.every((r, i) => r === this._refs[i])) return;
@@ -1143,8 +1174,40 @@ class GlassHomeCard extends HTMLElement {
       return section(title, title === "Lights" && rows ? `<div class="${grid ? "lgrid" : "llist"}" data-key="lbody">${rows}</div>` : rows);
     }).join("");
     const media = this._roomMedia(room);
+    const appl = (room.appliances || []).map((a) => this._applianceCard(a)).join("");
     return `${header}
-      ${chips ? `<div class="chips">${chips}</div>` : ""}${section("Media", media)}${groups || (media ? "" : '<div class="empty">No controllable devices in this room.</div>')}${this._groupSheet()}`;
+      ${chips ? `<div class="chips">${chips}</div>` : ""}${section("Media", media)}${groups}${section("Appliances", appl)}${groups || appl || media ? "" : '<div class="empty">No controllable devices in this room.</div>'}${this._groupSheet()}`;
+  }
+
+  _applianceCard(a) {
+    const st = (k) => { const x = a.ids[k] && this._hass.states[a.ids[k]]; return x && !["unavailable", "unknown", "none"].includes(x.state) ? x : null; };
+    const machine = st("machine_state");
+    if (!machine) return `<div class="dev glass" style="opacity:.5" data-key="ap${esc(a.key)}"><div class="row"><div class="ico"><ha-icon icon="mdi:washing-machine-off"></ha-icon></div><div class="grow"><div class="name">${esc(a.name || "Appliance")}</div><div class="sub">Unavailable</div></div></div></div>`;
+    const pretty = (v) => { const t = String(v).replace(/_/g, " "); return t[0].toUpperCase() + t.slice(1); };
+    const running = st("running")?.state === "on" || ["run", "running"].includes(machine.state);
+    const paused = machine.state === "pause" || machine.state === "paused";
+    const phase = st("progress")?.state;
+    const pct = st("progress_percent") ? +st("progress_percent").state : null;
+    const fin = st("estimated_finish")?.state;
+    let left = null;
+    if (fin && !isNaN(Date.parse(fin))) left = Math.max(0, Math.round((Date.parse(fin) - Date.now()) / 60000));
+    else if (st("completion_time") && +st("completion_time").state > 0) left = Math.round(+st("completion_time").state);
+    const fmtLeft = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
+    const active = running || paused;
+    const icon = a.kind === "dryer" ? "mdi:tumble-dryer" : "mdi:washing-machine";
+    const sub = active
+      ? [paused ? "Paused" : phase && !["idle", "none", "run"].includes(phase) ? pretty(phase) : "Running", left != null ? `${fmtLeft(left)} left` : null].filter(Boolean).join(" · ")
+      : ["finish", "finished", "complete", "completed"].includes(phase) ? "Done" : "Idle";
+    const warn = [["detergent_low", "Detergent low"], ["softener_low", "Softener low"]].filter(([k]) => st(k)?.state === "on").map(([, t]) => t);
+    const btn = (k, ic, label) => (a.ids[k] ? `<button class="btn" data-act="press" data-id="${a.ids[k]}" aria-label="${label}"><ha-icon icon="${ic}"></ha-icon></button>` : "");
+    const ctrls = active ? (paused ? btn("start", "mdi:play", "Resume") : btn("pause", "mdi:pause", "Pause")) + btn("stop", "mdi:stop", "Stop") : "";
+    const wrinkle = a.ids.wrinkle_prevent && this._hass.states[a.ids.wrinkle_prevent];
+    const bar = active && pct != null ? `<div class="apbar"><i style="width:${Math.max(2, Math.min(100, pct))}%"></i></div>` : "";
+        return `<div class="dev glass ${active ? "apon" : ""}" data-key="ap${esc(a.key)}"><div class="row">
+      <div class="ico" data-more="${a.ids.machine_state}"><ha-icon icon="${icon}"></ha-icon></div>
+      <div class="grow"><div class="name">${esc(a.name || (a.kind === "dryer" ? "Tumble dryer" : a.kind === "washer" ? "Washing machine" : "Appliance"))}</div><div class="sub">${esc(sub)}</div>${warn.length ? `<div class="sub warn">${esc(warn.join(" · "))}</div>` : ""}</div>
+      ${ctrls ? `<div class="btns">${ctrls}</div>` : ""}</div>${bar}
+      ${wrinkle && wrinkle.state !== "unavailable" ? `<div class="kv"><span>Wrinkle prevent</span><button class="switch ${wrinkle.state === "on" ? "on" : ""}" data-act="toggle" data-id="${wrinkle.entity_id}"></button></div>` : ""}</div>`;
   }
 
   _label(s, room) {
@@ -1610,6 +1673,7 @@ class GlassHomeCard extends HTMLElement {
         break;
       }
       case "toggle": this._call("homeassistant", "toggle", { entity_id: id }); break;
+      case "press": this._call("button", "press", { entity_id: id }); break;
       case "mp_on": this._call("media_player", "turn_on", { entity_id: id }); break;
       case "mp_off": this._call("media_player", "turn_off", { entity_id: id }); break;
       case "mp_pp": this._call("media_player", "media_play_pause", { entity_id: id }); break;
