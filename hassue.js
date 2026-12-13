@@ -55,11 +55,12 @@ export function buildModel({ floors, areas, devices, entities }) {
   const byArea = new Map();
   const appliances = findAppliances(entities, devices);
   const applianceIds = new Set(appliances.flatMap((a) => Object.values(a.ids)));
-  const home = { person: [], alarm_control_panel: [], weather: [], lock: [], media_player: [] };
+  const home = { person: [], alarm_control_panel: [], weather: [], lock: [], media_player: [], samstream: [] };
   for (const e of entities) {
     if (e.disabled_by || e.hidden_by || e.entity_category) continue;
     if (applianceIds.has(e.entity_id) || SERVICE_PLATFORMS.has(e.platform)) continue;
     home[e.entity_id.split(".")[0]]?.push(e.entity_id);
+    if (e.platform === "samstream" && e.entity_id.startsWith("media_player.")) home.samstream.push(e.entity_id);
     const area = e.area_id || (e.device_id && deviceArea.get(e.device_id));
     if (!area) continue;
     if (!byArea.has(area)) byArea.set(area, []);
@@ -225,6 +226,8 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .spill.alert { background:rgba(255,69,58,.3); }
 .spill.alert ha-icon { color:#ff6961; }
 .spill.warm ha-icon { color:#ff9f0a; }
+.spill.blue ha-icon, .stile.blue ha-icon { color:#4da3ff; }
+.spill.yellow ha-icon { color:#ffd978; }
 .spill.lit { background:linear-gradient(100deg in oklab, var(--c1), var(--c2), var(--c3), var(--c4)); text-shadow:0 1px 3px rgba(0,0,0,.22); }
 .sumwrap:has(.summary) .sumbtn { bottom:auto; top:-6px; }
 .stile { border-radius:14px; padding:12px 14px; min-height:92px; display:flex; flex-direction:column; justify-content:flex-end; position:relative; --mdc-icon-size:24px; transition:background .6s, --c1 .8s ease, --c2 .8s ease, --c3 .8s ease, --c4 .8s ease; }
@@ -953,7 +956,7 @@ class GlassHomeCard extends HTMLElement {
     const tile = (key, icon, title, sub, { style = "", cls = "" } = {}) => tiles.push({ key, icon, title, sub, style, cls });
 
     const people = st(home.person), here = people.filter((p) => p.state === "home");
-    if (people.length) tile("people", "mdi:account-multiple", here.length ? here.map((p) => (p.attributes.friendly_name || "").split(" ")[0]).join(", ") : "Nobody home", `${here.length} of ${people.length} home`, { cls: here.length ? "" : "mute" });
+    if (people.length) tile("people", "mdi:account-multiple", here.length ? here.map((p) => (p.attributes.friendly_name || "").split(" ")[0]).join(", ") : "Nobody home", `${here.length} of ${people.length} home`, { cls: here.length ? "blue" : "mute" });
 
     const alarm = st(home.alarm_control_panel)[0];
     if (alarm) {
@@ -986,7 +989,7 @@ class GlassHomeCard extends HTMLElement {
     const plugs = rooms.flatMap((r) => this._states(r.entities.filter((id) => domainOf(id) === "switch"))).filter((s) => s.attributes.device_class === "outlet" || /plug/.test(s.entity_id));
     if (plugs.length) {
       const on = plugs.filter((p) => p.state === "on").length;
-      tile("plugs", "mdi:power-socket-eu", on ? `${on} on` : "All off", `Smart plugs · ${plugs.length} total`, { cls: on ? "" : "mute" });
+      tile("plugs", "mdi:power-socket-eu", on ? `${on} on` : "All off", `Smart plugs · ${plugs.length} total`, { cls: on ? "blue" : "mute" });
     }
 
     const climates = rooms.flatMap((r) => this._states(r.entities.filter((id) => domainOf(id) === "climate"))).filter((c) => !["unavailable", "unknown"].includes(c.state));
@@ -1001,7 +1004,7 @@ class GlassHomeCard extends HTMLElement {
     const open = this._summaryOpen();
     const body = open
       ? `<div class="summary">${tiles.map((t) => `<div class="stile glass ${t.cls}" data-key="${t.key}" data-detail="${t.key}" style="${t.style}"><ha-icon icon="${t.icon}"></ha-icon><div class="sv">${esc(t.title)}</div><div class="sl">${esc(t.sub)}</div></div>`).join("")}</div>`
-      : `<div class="pills">${tiles.map((t) => t.key === "lights" ? `<div class="spill glass" data-key="${t.key}" data-detail="${t.key}"><ha-icon icon="${t.cls === "lit" ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"}"></ha-icon><span>${esc(t.title)}</span></div>` : `<div class="spill glass ${t.cls}" data-key="${t.key}" data-detail="${t.key}" style="${t.style}"><ha-icon icon="${t.icon}"></ha-icon><span>${esc(t.title)}</span></div>`).join("")}</div>`;
+      : `<div class="pills">${tiles.map((t) => t.key === "lights" ? `<div class="spill glass ${t.cls === "lit" ? "yellow" : ""}" data-key="${t.key}" data-detail="${t.key}"><ha-icon icon="${t.cls === "lit" ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"}"></ha-icon><span>${esc(t.title)}</span></div>` : `<div class="spill glass ${t.cls}" data-key="${t.key}" data-detail="${t.key}" style="${t.style}"><ha-icon icon="${t.icon}"></ha-icon><span>${esc(t.title)}</span></div>`).join("")}</div>`;
     return `<div class="sumwrap" data-key="sumwrap">${body}<button class="sumbtn" data-key="sumbtn" aria-label="${open ? "Collapse" : "Expand"} summary"><ha-icon icon="mdi:chevron-${open ? "up" : "down"}"></ha-icon></button></div>`;
   }
 
@@ -1011,12 +1014,14 @@ class GlassHomeCard extends HTMLElement {
   }
 
   // The same TV often shows up through two integrations; keep the most alive entity per name.
+  // Samsung TVs often appear twice (SmartThings-style Samstream and the Smart TV integration). Samstream wins when it is available.
   _dropDupTVs(list) {
     const best = {};
+    const sams = new Set(this._model.home?.samstream || []);
     for (const s of list) {
       if (!isTV(s)) continue;
       const k = s.attributes.friendly_name || s.entity_id;
-      const score = (MP_RANK[s.state] ?? 2) * 100 + Object.keys(s.attributes).length;
+      const score = (sams.has(s.entity_id) && s.state !== "unavailable" ? 10000 : 0) + (MP_RANK[s.state] ?? 2) * 100 + Object.keys(s.attributes).length;
       if (!best[k] || score > best[k].score) best[k] = { score, id: s.entity_id };
     }
     return list.filter((s) => !isTV(s) || best[s.attributes.friendly_name || s.entity_id].id === s.entity_id);
