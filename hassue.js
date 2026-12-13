@@ -283,7 +283,9 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card.tcard.lit { --dk:calc((1 - var(--p)) * .6); }
 .card.nodim { padding-bottom:14px; }
 .card .chev { --mdc-icon-size:26px; opacity:.5; margin-right:4px; flex:none; }
-.dim { height:34px; margin:2px -4px 0; display:flex; align-items:center; touch-action:none; cursor:pointer; }
+.dim { height:34px; margin:2px -4px 0; display:flex; align-items:center; touch-action:pan-y; }
+.track b { touch-action:none; cursor:grab; }
+.track b::before { content:""; position:absolute; inset:-12px; border-radius:50%; }
 .track { position:relative; width:100%; height:6px; border-radius:3px; background:rgba(0,0,0,.28); box-shadow:inset 0 1px 2px rgba(0,0,0,.16), 0 1px 0 rgba(255,255,255,.1); }
 .track i { transition:width .5s cubic-bezier(.2,.8,.2,1), opacity .4s; position:absolute; left:0; top:0; bottom:0; border-radius:3px; background:rgba(255,255,255,.5); }
 .track b { transition:left .5s cubic-bezier(.2,.8,.2,1), opacity .4s; position:absolute; top:50%; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; background:#fff; box-shadow:0 1px 1px rgba(0,0,0,.1), 0 2px 4px rgba(0,0,0,.14), inset 0 -2px 3px rgba(0,0,0,.05); }
@@ -423,6 +425,14 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .gchip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .gchip.on { background:rgba(10,132,255,.32); }
 .gchip:active { scale:.95; }
+.gchip + .gchip { margin-left:8px; }
+.rtop, .rrow { display:flex; justify-content:space-around; margin:8px 0 14px; }
+.dpad { display:grid; grid-template-columns:repeat(3,72px); grid-auto-rows:72px; gap:8px; justify-content:center; margin:6px 0 14px; padding:8px; border-radius:50px; }
+.rk { width:60px; height:60px; border:0; border-radius:50%; background:rgba(255,255,255,.12); color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; --mdc-icon-size:28px; padding:0; transition:scale .15s, background .15s; }
+.rk:active { scale:.9; background:rgba(255,255,255,.28); }
+.dpad .rk { width:72px; height:72px; }
+.dpad .rk.ok { background:rgba(255,255,255,.2); }
+.app.light .rk { background:rgba(0,0,0,.07); color:#1c1c1e; }
 .sheet.gs { max-height:80vh; overflow:auto; }
 .grow2 { display:flex; align-items:center; gap:12px; width:100%; border:0; border-radius:14px; padding:12px; margin-bottom:6px; background:rgba(255,255,255,.07); color:#fff; font:500 15px inherit; font-family:inherit; text-align:left; cursor:pointer; --mdc-icon-size:22px; transition:background .3s, scale .2s; }
 .grow2:active { scale:.97; }
@@ -579,7 +589,7 @@ class GlassHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener("pointerdown", (e) => {
       if (e.target.classList?.contains("slider")) this._dragging = true;
       this._holdDown(e);
-      const dim = e.target.closest?.("[data-dim]");
+      const dim = e.target.closest?.("[data-dim] b") && e.target.closest("[data-dim]");
       if (dim) this._dimStart(e, dim);
       const bulb = e.target.closest?.("[data-unit]");
       if (bulb) this._bulbStart(e, bulb);
@@ -602,7 +612,7 @@ class GlassHomeCard extends HTMLElement {
     this._initSwipeBack();
     window.addEventListener("pagehide", () => this._saveView());
     document.addEventListener("visibilitychange", () => { if (document.hidden) this._saveView(); });
-    window.addEventListener("popstate", (e) => { this._detail = e.state?.glassDetail || null; this._keypad = null; this._grp = null; this._room = e.state?.glassRoom || null; this._picker = !!e.state?.glassPicker; this._refs = null; this._render(); });
+    window.addEventListener("popstate", (e) => { this._detail = e.state?.glassDetail || null; this._keypad = null; this._grp = null; this._src = null; this._rem = null; this._room = e.state?.glassRoom || null; this._picker = !!e.state?.glassPicker; this._refs = null; this._render(); });
   }
 
   connectedCallback() { this._syncKiosk(); this._native(true); }
@@ -795,7 +805,7 @@ class GlassHomeCard extends HTMLElement {
     const home = this._model.home || {};
     const watch = room ? [...room.entities, ...(home.media_player || []), ...(room.appliances || []).flatMap((a) => Object.values(a.ids))] : [...this._rooms().flatMap((r) => r.entities), ...Object.values(home).flat(), ...Object.values(this._model.energy || {})];
     const refs = watch.map((id) => this._hass.states[id]);
-    refs.push(this._floor, this._detail, this._keypad && this._keypad.code, this._fcVer, this._room, this._picker, this._mode, this._sel, this._groupsVer, this._vsHide, this._grp, this._lviewVer, this._enVer, this._eSel, this._hass.themes?.darkMode);
+    refs.push(this._floor, this._detail, this._keypad && this._keypad.code, this._fcVer, this._room, this._picker, this._mode, this._sel, this._groupsVer, this._vsHide, this._grp, this._src, this._rem, this._lviewVer, this._enVer, this._eSel, this._hass.themes?.darkMode);
     if (this._refs && refs.length === this._refs.length && refs.every((r, i) => r === this._refs[i])) return;
     if (this._dragging) return;
     this._refs = refs;
@@ -893,14 +903,14 @@ class GlassHomeCard extends HTMLElement {
   _dimCard({ icon, name, sub, sum, ids, nav = "", margin = "", key = "", lead = "", extra = "", cls = "" }) {
     const lit = sum.on.length > 0;
     const p = sum.pct;
-    return `<div class="card glass ${cls} ${lit ? "lit" : ""} ${sum.dimmable ? "" : "nodim"}" data-key="${esc(key)}" style="${sum.gradient}--p:${p / 100};${margin}" ${nav} ${cls.includes("tcard") && sum.dimmable ? `data-hold data-ids="${ids}" data-pct="${p}"` : ""}>
+    return `<div class="card glass ${cls} ${lit ? "lit" : ""} ${sum.dimmable && lit ? "" : "nodim"}" data-key="${esc(key)}" style="${sum.gradient}--p:${p / 100};${margin}" ${nav} ${cls.includes("tcard") && sum.dimmable ? `data-hold data-ids="${ids}" data-pct="${p}"` : ""}>
       <div class="shade"></div><div class="bar"></div>${cls.includes("tcard") ? '<div class="vshade"></div><div class="vbar"></div>' : ""}
       <div class="row">
         ${lead || `<div class="ico"><ha-icon icon="${esc(icon)}"></ha-icon></div>`}
         <div class="grow"><div class="name">${esc(name)}</div><div class="sub" data-sub="${esc(sub)}">${esc(sub)}</div></div>
         ${extra}<button class="switch ${lit ? "on" : ""}" data-act="lights" data-ids="${ids}" data-on="${lit ? 0 : 1}"></button>
       </div>
-      ${sum.dimmable && !cls.includes("tcard") ? `<div class="dim" data-dim data-ids="${ids}"><div class="track"><i style="width:${thumbPos(p)}"></i><b style="left:${thumbPos(p)}"></b></div></div>` : ""}
+      ${sum.dimmable && lit && !cls.includes("tcard") ? `<div class="dim" data-dim data-ids="${ids}"><div class="track"><i style="width:${thumbPos(p)}"></i><b style="left:${thumbPos(p)}"></b></div></div>` : ""}
     </div>`;
   }
 
@@ -1047,7 +1057,10 @@ class GlassHomeCard extends HTMLElement {
     const sub = audio ? ["Playing from the TV", np ? label : ""].filter(Boolean).join(" · ") : [a.media_artist || a.media_series_title, tv && a.media_title ? a.app_name || a.source : !tv && !audio ? a.source : "", np ? label : ""].filter(Boolean).join(" · ") || (np ? "" : label);
     const art = a.entity_picture && !audio ? a.entity_picture : "";
     const icon = audio ? "mdi:television-speaker" : tv ? "mdi:television" : "mdi:speaker";
-    const vol = Math.round((a.volume_level ?? 0) * 100);
+    const vs = this._volSource(s), va = vs.attributes;
+    const vol = Math.round((va.volume_level ?? 0) * 100);
+    const remote = tv && on ? this._remoteFor(s) : null;
+    const tvBtns = tv && on && !unavailable ? `${(a.source_list || []).length ? `<button class="gchip" data-src="${id}"><ha-icon icon="mdi:apps"></ha-icon><span>Apps</span></button>` : ""}${remote ? `<button class="gchip" data-rem="${esc(remote)}" data-mp="${id}"><ha-icon icon="mdi:remote"></ha-icon><span>Remote</span></button>` : ""}` : "";
     const btn = (act, ic, cls = "") => `<button class="btn ${cls}" data-act="${act}" data-id="${id}"><ha-icon icon="mdi:${ic}"></ha-icon></button>`;
     const ctl = [
       mpFeat(s, MP.PREV) ? btn("mp_prev", "skip-previous") : "",
@@ -1060,8 +1073,8 @@ class GlassHomeCard extends HTMLElement {
     const open = mini && this._mpOpen?.has(id);
     const head = `<div class="media"><div class="art" style="${art ? `background-image:url('${esc(art)}')` : ""}">${art ? "" : `<ha-icon icon="${icon}"></ha-icon>`}</div>
       <div class="grow"><div class="name">${esc(title)}</div><div class="sub">${esc(sub)}</div></div>${mini ? `${showCtl && mpFeat(s, MP.PAUSE | MP.PLAY) ? btn("mp_pp", playing ? "pause" : "play", "small") : ""}<ha-icon class="mchev" icon="mdi:chevron-down"></ha-icon>` : ""}</div>`;
-    const body = `${chip}${showCtl && ctl ? `<div class="mctl">${ctl}</div>` : ""}
-      ${showCtl && a.volume_level != null ? `<div class="row vol"><ha-icon icon="mdi:volume-low"></ha-icon><input class="slider thin" type="range" min="0" max="100" value="${vol}" data-act="vol" data-id="${id}" style="--v:${vol}%;margin:0"><ha-icon icon="mdi:volume-high"></ha-icon></div>` : ""}`;
+    const body = `${chip}${tvBtns}${showCtl && ctl ? `<div class="mctl">${ctl}</div>` : ""}
+      ${showCtl && va.volume_level != null ? `<div class="row vol"><ha-icon icon="mdi:volume-low"></ha-icon><input class="slider thin" type="range" min="0" max="100" value="${vol}" data-act="vol" data-id="${vs.entity_id}" style="--v:${vol}%;margin:0"><ha-icon icon="mdi:volume-high"></ha-icon></div>` : ""}`;
     return `<div class="dev glass mcard ${mini ? "mini" : ""} ${open ? "open" : ""} ${art && playing ? "hasart" : ""} ${unavailable ? "unav" : ""}" data-key="${np ? "np" : "mp"}${esc(id)}" style="${art ? `--art:url('${esc(art)}')` : ""}">
       ${mini ? `<div class="mhead" data-mpx="${id}">${head}</div><div class="mx"><div>${body}</div></div>` : head + body}</div>`;
   }
@@ -1077,7 +1090,42 @@ class GlassHomeCard extends HTMLElement {
     return `<div class="mstack">${primary ? this._mediaCard(primary, this._label(primary, room), false) : ""}${sorted.map((s) => this._mediaCard(s, this._label(s, room), false, true)).join("")}</div>`;
   }
 
-  _groupSheet() {
+  // A TV whose audio plays through a Sonos in the same room is volume-controlled through that Sonos.
+  _volSource(s) {
+    if (!isTV(s)) return s;
+    const room = this._rooms().find((r) => r.entities.includes(s.entity_id));
+    const speaker = room && this._states(room.entities.filter((id) => domainOf(id) === "media_player")).find((x) => !isTV(x) && tvAudio(x) && x.attributes.volume_level != null);
+    return speaker || s;
+  }
+
+  _remoteFor(s) {
+    const all = this._rooms().flatMap((r) => r.entities.filter((id) => domainOf(id) === "remote").map((id) => [r, id]));
+    const room = this._rooms().find((r) => r.entities.includes(s.entity_id));
+    return (all.find(([r]) => r === room || r.id === room?.id) || (all.length === 1 && all[0]) || [])[1] || null;
+  }
+
+  _groupSheet() { return this._grpSheet() + this._srcSheet() + this._remSheet(); }
+
+  _srcSheet() {
+    const s = this._src && this._hass.states[this._src];
+    if (!s) return "";
+    const cur = s.attributes.source || s.attributes.app_name;
+    const rows = (s.attributes.source_list || []).map((n) => `<button class="grow2 ${n === cur ? "on" : ""}" data-key="s${esc(n)}" data-pickapp="${esc(n)}"><span class="gn">${esc(n)}</span></button>`).join("");
+    return `<div class="sheetbg" data-key="srcbg" data-sheetclose="_src"><div class="sheet gs" data-key="srcsheet"><div class="sheett">Apps &amp; inputs</div><div class="sub" style="text-align:center;margin-bottom:12px">${esc(s.attributes.friendly_name || "")}</div>${rows}</div></div>`;
+  }
+
+  _remSheet() {
+    if (!this._rem) return "";
+    const k = (key, icon, cls = "") => `<button class="rk ${cls}" data-rk="${key}"><ha-icon icon="mdi:${icon}"></ha-icon></button>`;
+    return `<div class="sheetbg" data-key="rembg" data-sheetclose="_rem"><div class="sheet" data-key="remsheet">
+      <div class="rtop">${k("KEY_POWER", "power")}${k("KEY_SOURCE", "import")}${k("KEY_MENU", "menu")}</div>
+      <div class="dpad"><span></span>${k("KEY_UP", "chevron-up")}<span></span>${k("KEY_LEFT", "chevron-left")}${k("KEY_ENTER", "circle-medium", "ok")}${k("KEY_RIGHT", "chevron-right")}<span></span>${k("KEY_DOWN", "chevron-down")}<span></span></div>
+      <div class="rrow">${k("KEY_RETURN", "arrow-u-left-top")}${k("KEY_HOME", "home")}${k("KEY_MUTE", "volume-off")}</div>
+      <div class="rrow">${k("KEY_REWIND", "rewind")}${k("KEY_PLAY", "play")}${k("KEY_PAUSE", "pause")}${k("KEY_FF", "fast-forward")}</div>
+    </div></div>`;
+  }
+
+  _grpSheet() {
     const id = this._grp, s = id && this._hass.states[id];
     if (!s) return "";
     const members = s.attributes.group_members || [id];
@@ -1825,6 +1873,16 @@ class GlassHomeCard extends HTMLElement {
     if (t.closest("[data-kpclose]") && !t.closest(".sheet")) { this._closeSheet("_keypad"); return; }
     const lv = t.closest("[data-lview]");
     if (lv) { this._switchLights(lv.dataset.lview); return; }
+    const sc = t.closest("[data-sheetclose]");
+    if (sc && !t.closest(".sheet")) { this._closeSheet(sc.dataset.sheetclose); return; }
+    const src = t.closest("[data-src]");
+    if (src) { this._src = src.dataset.src; this._refs = null; this._render(); return; }
+    const pa = t.closest("[data-pickapp]");
+    if (pa) { this._call("media_player", "select_source", { entity_id: this._src, source: pa.dataset.pickapp }); this._closeSheet("_src"); return; }
+    const rem = t.closest("[data-rem]");
+    if (rem) { this._rem = rem.dataset.rem; this._refs = null; this._render(); return; }
+    const rk = t.closest("[data-rk]");
+    if (rk) { this._raw.callService("remote", "send_command", { entity_id: this._rem, command: rk.dataset.rk }); return; }
     const gj = t.closest("[data-gj]");
     if (gj) { this._groupToggle(gj); return; }
     const gr = t.closest("[data-grp]");
@@ -1909,26 +1967,42 @@ class GlassHomeCard extends HTMLElement {
     }
   }
 
+  // Only the thumb starts a dim, and only after a deliberate horizontal move, so scrolling past cards never dims.
   _dimStart(e, dim) {
+    dim.setPointerCapture?.(e.pointerId);
+    this._pend = { e, dim, x: e.clientX, y: e.clientY };
+  }
+
+  _dimBegin(e) {
+    const { dim } = this._pend;
+    this._pend = null;
     const card = dim.closest(".card");
-    dim.setPointerCapture(e.pointerId);
     this._drag = { dim, card, rect: card.getBoundingClientRect(), ids: (dim.dataset.ids || "").split(",").filter(Boolean), sub: card.querySelector(".sub"), v: null };
     this._dragging = true;
     const cr = this._drag.rect, tr = dim.querySelector(".track").getBoundingClientRect();
     card.style.setProperty("--ch", `${cr.height}px`);
     card.style.setProperty("--dy", `${cr.top + cr.height / 2 - (tr.top + tr.height / 2)}px`);
     this._drag.tr = tr;
+    // Relative drag: starts at the current level wherever the finger lands.
+    this._drag.v0 = Math.max(1, Math.min(100, Math.round((parseFloat(card.style.getPropertyValue("--p")) || 0) * 100)));
+    this._drag.x0 = e.clientX;
     card.classList.add("dragging");
     this._drag.swapping = true;
-    this._swap(this._drag.sub, `${Math.max(1, Math.min(100, Math.round(((e.clientX - this._drag.tr.left - 11) / (this._drag.tr.width - 22)) * 100)))}%`);
+    this._swap(this._drag.sub, `${this._drag.v0}%`);
     setTimeout(() => { if (this._drag) this._drag.swapping = false; }, 160);
     this._dimMove(e);
   }
 
   _dimMove(e) {
+    const pd = this._pend;
+    if (pd) {
+      if (Math.abs(e.clientY - pd.y) > 10 && Math.abs(e.clientY - pd.y) > Math.abs(e.clientX - pd.x)) { this._pend = null; return; }
+      if (Math.abs(e.clientX - pd.x) < 8) return;
+      this._dimBegin(e);
+    }
     const d = this._drag;
     if (!d) return;
-    const v = Math.max(1, Math.min(100, Math.round(((e.clientX - d.tr.left - 11) / (d.tr.width - 22)) * 100)));
+    const v = Math.max(1, Math.min(100, Math.round(d.v0 + ((e.clientX - d.x0) / (d.tr.width - 22)) * 100)));
     d.v = v;
     d.card.style.setProperty("--p", v / 100);
     d.dim.querySelector("i").style.width = thumbPos(v);
@@ -2022,6 +2096,7 @@ class GlassHomeCard extends HTMLElement {
   }
 
   _dimEnd(e, cancel) {
+    this._pend = null;
     const d = this._drag;
     if (!d) return;
     this._drag = null;
