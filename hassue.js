@@ -4,6 +4,7 @@
  * Resource:         /hacsfiles/hassue/hassue.js  (type: module)
  */
 
+const vtUnderlying = (s) => s.attributes.specific_states?.underlying_entities || s.attributes.underlying_entities || [];
 const CONTROL_DOMAINS = ["light", "switch", "input_boolean", "media_player", "climate", "cover", "fan", "humidifier"];
 const TOGGLE_DOMAINS = ["light", "switch", "input_boolean", "fan", "humidifier"];
 const META_SENSOR_CLASSES = ["temperature", "humidity", "illuminance", "co2", "power", "energy", "pm25", "carbon_dioxide"];
@@ -397,6 +398,13 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .dev .slider { margin-top:10px; }
 .dev .ico { cursor:pointer; }
 .btns { display:flex; gap:8px; align-items:center; }
+.radbtn { display:flex; justify-content:space-between; align-items:center; width:100%; margin-top:10px; padding:9px 0 0; border:0; border-top:1px solid rgba(255,255,255,.08); background:none; color:inherit; font:inherit; font-size:13px; opacity:.7; cursor:pointer; }
+.radbtn ha-icon { --mdc-icon-size:18px; transition:transform .2s; }
+.dev.open .radbtn ha-icon { transform:rotate(180deg); }
+.rads { display:none; }
+.dev.open .rads { display:block; }
+.rad { display:flex; justify-content:space-between; gap:12px; padding:8px 0; font-size:14px; cursor:pointer; }
+.rad b { font-weight:500; }
 .btn { border:0; background:rgba(255,255,255,.16); color:#fff; min-width:38px; height:38px; border-radius:19px; font:600 16px inherit; font-family:inherit; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0 10px; --mdc-icon-size:22px; }
 .btn.big { background:#fff; color:#111; width:46px; height:46px; border-radius:50%; --mdc-icon-size:26px; }
 .media { display:flex; gap:14px; align-items:center; }
@@ -798,7 +806,13 @@ class GlassHomeCard extends HTMLElement {
   /* --- data helpers --- */
   _rooms() { return this._model.floors.flatMap((f) => f.rooms.map((r) => ({ ...r, floor: f.id }))); }
   _states(ids) { return ids.map((id) => this._hass.states[id]).filter(Boolean); }
-  _controllable(room) { return this._states(room.entities.filter((id) => CONTROL_DOMAINS.includes(domainOf(id)))); }
+  // Versatile Thermostat rooms: the VT card stands for its radiators, which are listed inside it instead.
+  _vtUnder() {
+    const out = new Set();
+    for (const s of Object.values(this._hass.states)) if (s.entity_id.startsWith("climate.")) for (const u of vtUnderlying(s)) out.add(u);
+    return out;
+  }
+  _controllable(room) { const under = this._vtUnder(); return this._states(room.entities.filter((id) => CONTROL_DOMAINS.includes(domainOf(id)) && !under.has(id))); }
   _lights(room) { return this._states(room.entities.filter((id) => domainOf(id) === "light")); }
 
   _render() {
@@ -992,7 +1006,8 @@ class GlassHomeCard extends HTMLElement {
       tile("plugs", "mdi:power-socket-eu", on ? `${on} on` : "All off", `Smart plugs · ${plugs.length} total`, { cls: on ? "blue" : "mute" });
     }
 
-    const climates = rooms.flatMap((r) => this._states(r.entities.filter((id) => domainOf(id) === "climate"))).filter((c) => !["unavailable", "unknown"].includes(c.state));
+    const under = this._vtUnder();
+    const climates = rooms.flatMap((r) => this._states(r.entities.filter((id) => domainOf(id) === "climate" && !under.has(id)))).filter((c) => !["unavailable", "unknown"].includes(c.state));
     if (climates.length) {
       const heating = climates.filter((c) => ["heating", "cooling"].includes(c.attributes.hvac_action)).length;
       const temps = climates.map((c) => c.attributes.current_temperature).filter((t) => t != null);
@@ -1184,8 +1199,9 @@ class GlassHomeCard extends HTMLElement {
       case "plugs":
       case "climate": {
         const dom = this._detail === "plugs" ? "switch" : "climate";
+        const under = this._vtUnder();
         body = rooms.map((r) => {
-          const list = this._states(r.entities.filter((id) => domainOf(id) === dom)).filter((x) => dom === "climate" || x.attributes.device_class === "outlet" || /plug/.test(x.entity_id));
+          const list = this._states(r.entities.filter((id) => domainOf(id) === dom && !under.has(id))).filter((x) => dom === "climate" || x.attributes.device_class === "outlet" || /plug/.test(x.entity_id));
           return list.length ? `<div class="section">${esc(r.name)}</div>${list.map((x) => (dom === "climate" ? this._climateCard(x, r) : this._device(x, r))).join("")}` : "";
         }).join("");
         break;
@@ -1198,11 +1214,19 @@ class GlassHomeCard extends HTMLElement {
   _climateCard(c, room) {
     const a = c.attributes, unit = this._hass.config?.unit_system?.temperature || "°C", step = a.target_temp_step || 0.5;
     const act = a.hvac_action && a.hvac_action !== "idle" ? a.hvac_action : c.state;
-    return `<div class="dev glass" data-key="cl${esc(c.entity_id)}"><div class="row">
+    return `<div class="dev glass ${this._clOpen?.has(c.entity_id) ? "open" : ""}" data-key="cl${esc(c.entity_id)}"><div class="row">
       <div class="ico" data-more="${c.entity_id}"><ha-icon icon="mdi:thermostat"></ha-icon></div>
       <div class="grow"><div class="name">${esc(this._label(c, room))}</div><div class="sub">${esc(act)}</div></div>
       <div class="wt" style="font-size:26px">${a.current_temperature != null ? `${a.current_temperature}${unit}` : ""}</div></div>
-      ${a.temperature != null ? `<div class="kv"><span>Target</span><div class="btns"><button class="btn" data-act="temp" data-id="${c.entity_id}" data-d="${-step}">−</button><div class="target">${a.temperature}${unit}</div><button class="btn" data-act="temp" data-id="${c.entity_id}" data-d="${step}">+</button></div></div>` : ""}</div>`;
+      ${a.temperature != null ? `<div class="kv"><span>Target</span><div class="btns"><button class="btn" data-act="temp" data-id="${c.entity_id}" data-d="${-step}">−</button><div class="target">${a.temperature}${unit}</div><button class="btn" data-act="temp" data-id="${c.entity_id}" data-d="${step}">+</button></div></div>` : ""}${this._radiators(c)}</div>`;
+  }
+
+  _radiators(c) {
+    const ids = vtUnderlying(c);
+    if (!ids.length) return "";
+    const unit = this._hass.config?.unit_system?.temperature || "°C";
+    const rows = this._states(ids).map((r) => `<div class="rad" data-more="${esc(r.entity_id)}"><span>${esc(r.attributes.friendly_name || r.entity_id)}</span><b>${r.attributes.current_temperature != null ? `${r.attributes.current_temperature}${unit}` : esc(r.state)}</b></div>`).join("");
+    return `<button class="radbtn" data-clx="${esc(c.entity_id)}"><span>${ids.length} radiator${ids.length > 1 ? "s" : ""}</span><ha-icon icon="mdi:chevron-down"></ha-icon></button><div class="rads">${rows}</div>`;
   }
 
   _personCard(p) {
@@ -1499,8 +1523,8 @@ class GlassHomeCard extends HTMLElement {
     if (d === "climate") {
       const step = a.target_temp_step || 0.5;
       const unit = this._hass.config?.unit_system?.temperature || "°C";
-      return `<div class="dev glass">${head(`${s.state}${a.hvac_action ? " · " + a.hvac_action : ""}${a.current_temperature != null ? " · now " + a.current_temperature + unit : ""}`,
-        a.temperature != null ? `<div class="btns"><button class="btn" data-act="temp" data-id="${id}" data-d="${-step}">−</button><div class="target">${a.temperature}${unit}</div><button class="btn" data-act="temp" data-id="${id}" data-d="${step}">+</button></div>` : "")}</div>`;
+      return `<div class="dev glass ${this._clOpen?.has(id) ? "open" : ""}">${head(`${s.state}${a.hvac_action ? " · " + a.hvac_action : ""}${a.current_temperature != null ? " · now " + a.current_temperature + unit : ""}`,
+        a.temperature != null ? `<div class="btns"><button class="btn" data-act="temp" data-id="${id}" data-d="${-step}">−</button><div class="target">${a.temperature}${unit}</div><button class="btn" data-act="temp" data-id="${id}" data-d="${step}">+</button></div>` : "")}${this._radiators(s)}</div>`;
     }
     if (d === "cover") {
       const pos = a.current_position;
@@ -1909,6 +1933,13 @@ class GlassHomeCard extends HTMLElement {
     if (fl) { this._floor = fl.dataset.floor; this._refs = null; this._render(); return; }
     const act = t.closest("[data-act]");
     if (act && act.tagName !== "INPUT") { e.stopPropagation(); this._act(act); return; }
+    const cx = t.closest("[data-clx]");
+    if (cx) {
+      const set = (this._clOpen ||= new Set());
+      set.has(cx.dataset.clx) ? set.delete(cx.dataset.clx) : set.add(cx.dataset.clx);
+      cx.closest(".dev").classList.toggle("open");
+      return;
+    }
     const mx = t.closest("[data-mpx]");
     if (mx) {
       const set = (this._mpOpen ||= new Set());
