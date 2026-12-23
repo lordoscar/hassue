@@ -4,7 +4,7 @@
  * Resource:         /hacsfiles/hassue/hassue.js  (type: module)
  */
 
-const vtUnderlying = (s) => s.attributes.specific_states?.underlying_entities || s.attributes.underlying_entities || [];
+const vtUnderlying = (s) => s.attributes.vtherm_over_climate?.underlying_entities || s.attributes.specific_states?.underlying_entities || [];
 const CONTROL_DOMAINS = ["light", "switch", "input_boolean", "media_player", "climate", "cover", "fan", "humidifier"];
 const TOGGLE_DOMAINS = ["light", "switch", "input_boolean", "fan", "humidifier"];
 const META_SENSOR_CLASSES = ["temperature", "humidity", "illuminance", "co2", "power", "energy", "pm25", "carbon_dioxide"];
@@ -261,6 +261,7 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .card.rhead .dim { margin:0 -4px 6px; }
 .rb { width:40px; height:40px; border-radius:50%; border:0; background:rgba(0,0,0,.22); color:#fff; display:flex; align-items:center; justify-content:center; flex:none; cursor:pointer; --mdc-icon-size:22px; padding:0; transition:background .3s, scale .2s; text-shadow:none; }
 .rb:active { scale:.92; }
+.rb.rpill { width:auto; border-radius:999px; padding:0 14px; gap:6px; font:inherit; font-size:15px; font-weight:600; --mdc-icon-size:18px; }
 .sechead { display:flex; align-items:center; justify-content:space-between; }
 .vtoggle { width:34px; height:28px; border:0; border-radius:9px; background:rgba(255,255,255,.1); color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; letter-spacing:0; --mdc-icon-size:18px; transition:background .3s, scale .2s; }
 .vtoggle:active { scale:.92; }
@@ -405,6 +406,7 @@ h1 { font-size:34px; font-weight:700; letter-spacing:.2px; margin:8px 0 14px; }
 .dev.open .rads { display:block; }
 .rad { display:flex; justify-content:space-between; gap:12px; padding:8px 0; font-size:14px; cursor:pointer; }
 .rad b { font-weight:500; }
+.ico.heating { color:#ff9f0a; }
 .btn { border:0; background:rgba(255,255,255,.16); color:#fff; min-width:38px; height:38px; border-radius:19px; font:600 16px inherit; font-family:inherit; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0 10px; --mdc-icon-size:22px; }
 .btn.big { background:#fff; color:#111; width:46px; height:46px; border-radius:50%; --mdc-icon-size:26px; }
 .media { display:flex; gap:14px; align-items:center; }
@@ -822,7 +824,7 @@ class GlassHomeCard extends HTMLElement {
     const home = this._model.home || {};
     const watch = room ? [...room.entities, ...(home.media_player || []), ...(room.appliances || []).flatMap((a) => Object.values(a.ids))] : [...this._rooms().flatMap((r) => r.entities), ...Object.values(home).flat(), ...Object.values(this._model.energy || {})];
     const refs = watch.map((id) => this._hass.states[id]);
-    refs.push(this._floor, this._detail, this._keypad && this._keypad.code, this._fcVer, this._room, this._picker, this._mode, this._sel, this._groupsVer, this._vsHide, this._grp, this._src, this._rem, this._lviewVer, this._enVer, this._eSel, this._hass.themes?.darkMode);
+    refs.push(this._floor, this._detail, this._keypad && this._keypad.code, this._fcVer, this._room, this._picker, this._mode, this._sel, this._groupsVer, this._vsHide, this._grp, this._src, this._rem, this._lviewVer, this._pillVer, this._enVer, this._eSel, this._hass.themes?.darkMode);
     if (this._refs && refs.length === this._refs.length && refs.every((r, i) => r === this._refs[i])) return;
     if (this._dragging) return;
     this._refs = refs;
@@ -1215,10 +1217,15 @@ class GlassHomeCard extends HTMLElement {
     const a = c.attributes, unit = this._hass.config?.unit_system?.temperature || "°C", step = a.target_temp_step || 0.5;
     const act = a.hvac_action && a.hvac_action !== "idle" ? a.hvac_action : c.state;
     return `<div class="dev glass ${this._clOpen?.has(c.entity_id) ? "open" : ""}" data-key="cl${esc(c.entity_id)}"><div class="row">
-      <div class="ico" data-more="${c.entity_id}"><ha-icon icon="mdi:thermostat"></ha-icon></div>
+      <div class="ico ${this._climateIcon(c)[1]}" data-more="${c.entity_id}"><ha-icon icon="${this._climateIcon(c)[0]}"></ha-icon></div>
       <div class="grow"><div class="name">${esc(this._label(c, room))}</div><div class="sub">${esc(act)}</div></div>
       <div class="wt" style="font-size:26px">${a.current_temperature != null ? `${a.current_temperature}${unit}` : ""}</div></div>
       ${a.temperature != null ? `<div class="kv"><span>Target</span><div class="btns"><button class="btn" data-act="temp" data-id="${c.entity_id}" data-d="${-step}">−</button><div class="target">${a.temperature}${unit}</div><button class="btn" data-act="temp" data-id="${c.entity_id}" data-d="${step}">+</button></div></div>` : ""}${this._radiators(c)}</div>`;
+  }
+
+  _climateIcon(c) {
+    if (c.state === "off") return ["mdi:radiator-off", ""];
+    return c.attributes.hvac_action === "heating" ? ["mdi:radiator", "heating"] : ["mdi:radiator-disabled", ""];
   }
 
   _radiators(c) {
@@ -1428,7 +1435,7 @@ class GlassHomeCard extends HTMLElement {
         const u = s.attributes.unit_of_measurement || "";
         const v = isNaN(+s.state) ? s.state : Math.round(+s.state * 10) / 10;
         const icon = { temperature: "mdi:thermometer", humidity: "mdi:water-percent", illuminance: "mdi:brightness-5", co2: "mdi:molecule-co2", carbon_dioxide: "mdi:molecule-co2", power: "mdi:flash", energy: "mdi:lightning-bolt", pm25: "mdi:blur" }[dc];
-        out.push({ id: s.entity_id, icon, text: `${v}${u === "°C" || u === "°F" || u === "%" ? "" : " "}${u}`, order: META_SENSOR_CLASSES.indexOf(dc) });
+        out.push({ id: s.entity_id, dc, icon, text: `${v}${u === "°C" || u === "°F" || u === "%" ? "" : " "}${u}`, order: META_SENSOR_CLASSES.indexOf(dc) });
       } else if (d === "binary_sensor" && META_BINARY_CLASSES.includes(dc) && s.state === "on") {
         const label = { motion: "Motion", occupancy: "Occupied", presence: "Present", door: "Door open", window: "Window open", opening: "Open", garage_door: "Garage open", moisture: "Leak!", smoke: "Smoke!", gas: "Gas!", lock: "Unlocked" }[dc];
         const icon = { motion: "mdi:motion-sensor", occupancy: "mdi:account", presence: "mdi:account", door: "mdi:door-open", window: "mdi:window-open", opening: "mdi:window-open", garage_door: "mdi:garage-open", moisture: "mdi:water-alert", smoke: "mdi:smoke", gas: "mdi:gas-cylinder", lock: "mdi:lock-open" }[dc];
@@ -1438,18 +1445,35 @@ class GlassHomeCard extends HTMLElement {
     return out.sort((a, b) => a.order - b.order);
   }
 
+  // One header pill per sensor type; tap cycles. Room temperature comes from the Versatile Thermostat when there is one.
+  _pill(room) {
+    const unit = this._hass.config?.unit_system?.temperature || "°C";
+    const vt = this._states(room.entities).find((x) => domainOf(x.entity_id) === "climate" && vtUnderlying(x).length && x.attributes.current_temperature != null);
+    const seen = new Set(), list = [];
+    for (const m of this._meta(room)) {
+      if (!m.dc || seen.has(m.dc)) continue;
+      seen.add(m.dc);
+      list.push(m.dc === "temperature" && vt ? { ...m, id: vt.entity_id, text: `${vt.attributes.current_temperature}${unit}` } : m);
+    }
+    if (vt && !seen.has("temperature")) list.unshift({ id: vt.entity_id, icon: "mdi:thermometer", text: `${vt.attributes.current_temperature}${unit}` });
+    if (!list.length) return "";
+    const m = list[(this._pillIdx?.[room.id] || 0) % list.length];
+    return `<button class="rb rpill" data-pill="${esc(room.id)}" aria-label="Room sensors"><ha-icon icon="${m.icon}"></ha-icon>${esc(m.text)}</button>`;
+  }
+
   /* --- room view --- */
   _roomView(room) {
     const lights = this._lights(room);
     const sum = this._lightSummary(lights);
     const ids = lights.map((l) => l.entity_id).join(",");
     const lit = sum.on.length > 0;
-    const chips = this._meta(room).map((m) => `<div class="chip glass ${m.alert ? "alert" : ""}" data-more="${esc(m.id)}"><ha-icon icon="${m.icon}"></ha-icon>${esc(m.text)}</div>`).join("");
+    const pill = this._pill(room);
+    const chips = this._meta(room).filter((m) => !m.dc).map((m) => `<div class="chip glass ${m.alert ? "alert" : ""}" data-more="${esc(m.id)}"><ha-icon icon="${m.icon}"></ha-icon>${esc(m.text)}</div>`).join("");
     const header = lights.length
       ? this._dimCard({ key: "rhead", cls: "rhead", name: room.name, sub: this._lightsSub(lights, sum), sum, ids,
         lead: '<button class="rb" data-back aria-label="Back"><ha-icon icon="mdi:chevron-left"></ha-icon></button>',
-        extra: '<button class="rb" data-openpicker aria-label="Light colours"><ha-icon icon="mdi:palette"></ha-icon></button>' })
-      : `<div class="head"><button class="back glass" data-back><ha-icon icon="mdi:chevron-left"></ha-icon></button><h1>${esc(room.name)}</h1></div>`;
+        extra: `${pill}<button class="rb" data-openpicker aria-label="Light colours"><ha-icon icon="mdi:palette"></ha-icon></button>` })
+      : `<div class="head"><button class="back glass" data-back><ha-icon icon="mdi:chevron-left"></ha-icon></button><h1>${esc(room.name)}</h1>${pill ? `<span style="margin-left:auto;display:flex">${pill}</span>` : ""}</div>`;
     const GROUPS = [["Lights", ["light"]], ["Switches", ["switch", "input_boolean"]], ["Climate", ["climate", "humidifier"]], ["Shades", ["cover"]], ["Fans", ["fan"]]];
     const name = (s) => s.attributes.friendly_name || "";
     const devs = this._controllable(room).sort((a, b) => name(a).localeCompare(name(b)));
@@ -1511,7 +1535,7 @@ class GlassHomeCard extends HTMLElement {
     const unavailable = s.state === "unavailable";
     const icon = a.icon || DEFAULT_ICONS[d];
     const name = esc(this._label(s, room));
-    const head = (sub, ctrl) => `<div class="row"><div class="ico" data-more="${id}"><ha-icon icon="${icon}"></ha-icon></div><div class="grow"><div class="name">${name}</div><div class="sub">${esc(sub)}</div></div>${ctrl || ""}</div>`;
+    const head = (sub, ctrl, ic = icon, ic_cls = "") => `<div class="row"><div class="ico ${ic_cls}" data-more="${id}"><ha-icon icon="${ic}"></ha-icon></div><div class="grow"><div class="name">${name}</div><div class="sub">${esc(sub)}</div></div>${ctrl || ""}</div>`;
     const sw = (act = "toggle") => `<button class="switch ${on ? "on" : ""}" data-act="${act}" data-id="${id}"></button>`;
     if (unavailable) return `<div class="dev glass" style="opacity:.5">${head("Unavailable")}</div>`;
 
@@ -1523,8 +1547,9 @@ class GlassHomeCard extends HTMLElement {
     if (d === "climate") {
       const step = a.target_temp_step || 0.5;
       const unit = this._hass.config?.unit_system?.temperature || "°C";
+      const [cic, ccls] = this._climateIcon(s);
       return `<div class="dev glass ${this._clOpen?.has(id) ? "open" : ""}">${head(`${s.state}${a.hvac_action ? " · " + a.hvac_action : ""}${a.current_temperature != null ? " · now " + a.current_temperature + unit : ""}`,
-        a.temperature != null ? `<div class="btns"><button class="btn" data-act="temp" data-id="${id}" data-d="${-step}">−</button><div class="target">${a.temperature}${unit}</div><button class="btn" data-act="temp" data-id="${id}" data-d="${step}">+</button></div>` : "")}${this._radiators(s)}</div>`;
+        a.temperature != null ? `<div class="btns"><button class="btn" data-act="temp" data-id="${id}" data-d="${-step}">−</button><div class="target">${a.temperature}${unit}</div><button class="btn" data-act="temp" data-id="${id}" data-d="${step}">+</button></div>` : "", cic, ccls)}${this._radiators(s)}</div>`;
     }
     if (d === "cover") {
       const pos = a.current_position;
@@ -1933,6 +1958,14 @@ class GlassHomeCard extends HTMLElement {
     if (fl) { this._floor = fl.dataset.floor; this._refs = null; this._render(); return; }
     const act = t.closest("[data-act]");
     if (act && act.tagName !== "INPUT") { e.stopPropagation(); this._act(act); return; }
+    const pl = t.closest("[data-pill]");
+    if (pl) {
+      const idx = (this._pillIdx ||= {});
+      idx[pl.dataset.pill] = (idx[pl.dataset.pill] || 0) + 1;
+      this._pillVer = (this._pillVer || 0) + 1;
+      this._render();
+      return;
+    }
     const cx = t.closest("[data-clx]");
     if (cx) {
       const set = (this._clOpen ||= new Set());

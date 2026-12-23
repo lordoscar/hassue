@@ -32,7 +32,7 @@ const list = [
   S("cover.living_blind", "open", { friendly_name: "Living room blind", current_position: 70 }),
   L("light.kitchen_1", "Kitchen light", true, { rgb_color: [255, 120, 60] }),
   S("switch.kitchen_coffee", "off", { friendly_name: "Kitchen coffee machine" }),
-  S("climate.living", "heat", { friendly_name: "Living room", temperature: 21, current_temperature: 19.5, hvac_action: "heating", specific_states: { underlying_entities: ["climate.living_rad1", "climate.living_rad2"] } }),
+  S("climate.living", "heat", { friendly_name: "Living room", temperature: 21, current_temperature: 19.5, hvac_action: "heating", vtherm_over_climate: { underlying_entities: ["climate.living_rad1", "climate.living_rad2"] } }),
   S("climate.living_rad1", "heat", { friendly_name: "Element Window", temperature: 23, current_temperature: 19.4, hvac_action: "heating" }),
   S("climate.living_rad2", "heat", { friendly_name: "Element Blind", temperature: 23, current_temperature: 19.0, hvac_action: "heating" }),
   S("climate.bed", "heat", { friendly_name: "Bedroom thermostat", temperature: 20, current_temperature: 19.5, hvac_action: "heating" }),
